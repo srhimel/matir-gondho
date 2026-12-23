@@ -1,6 +1,7 @@
 // All 27 missions from the storyboard, in order. A mission becomes playable when its `steps` are written.
 import type { Mission, Text } from '../systems/missions.ts';
 import type { Game } from '../game.ts';
+import { cows } from './m01-cows.ts';
 export type GameMission = Mission<Game>;
 export const CHAPTERS: { no: number; title: Text; season: Text; days: Text }[] = [
   { no: 1, title: { bn: 'সকালের গ্রাম', en: 'A village morning' }, season: { bn: 'জ্যৈষ্ঠ', en: 'Early summer' }, days: { bn: 'দিন ১–২', en: 'Days 1–2' } },
@@ -11,9 +12,9 @@ export const CHAPTERS: { no: number; title: Text; season: Text; days: Text }[] =
   { no: 6, title: { bn: 'স্কুলের দিন', en: 'School days' }, season: { bn: 'শরৎ', en: 'Autumn' }, days: { bn: 'দিন ১৭–২০', en: 'Days 17–20' } },
   { no: 7, title: { bn: 'গ্রামের মেলা', en: 'The village festival' }, season: { bn: 'পৌষ', en: 'Winter' }, days: { bn: 'দিন ২১–২৫', en: 'Days 21–25' } },
 ];
-const m = (no: number, id: string, chapter: number, area: string, bn: string, en: string, bbn: string, ben: string, optional = false): GameMission => ({ id, no, chapter, area, title: { bn, en }, brief: { bn: bbn, en: ben }, optional });
+const m = (no: number, id: string, chapter: number, area: string, bn: string, en: string, bbn: string, ben: string, more: Partial<GameMission> | boolean = {}): GameMission => ({ id, no, chapter, area, title: { bn, en }, brief: { bn: bbn, en: ben }, ...(typeof more === 'boolean' ? { optional: more } : more) });
 export const MISSIONS: GameMission[] = [
-  m(1, 'cows', 1, 'cowshed', 'গরু মাঠে নেওয়া', 'Take the cows to the field', 'লালি আর ধলিকে সবজি বাগান বাঁচিয়ে মাঠে নিয়ে যাও।', 'Lead Lali and Dholi past the vegetable garden to the green field.'),
+  m(1, 'cows', 1, 'cowshed', 'গরু মাঠে নেওয়া', 'Take the cows to the field', 'লালি আর ধলিকে সবজি বাগান বাঁচিয়ে মাঠে নিয়ে যাও।', 'Lead Lali and Dholi past the vegetable garden to the green field.', cows),
   m(2, 'plough', 1, 'paddy', 'বাবাকে হাল চাষে সাহায্য', 'Help father plough', 'গামছা আর পানি নিয়ে বাবার কাছে যাও, বলদ সামলাও।', 'Bring water and a gamcha, then guide the oxen down each row.'),
   m(3, 'water', 1, 'home', 'নলকূপ থেকে পানি আনা', 'Water from the tube well', 'কলসি ভরো, এক ফোঁটাও যেন না পড়ে।', 'Fill the pitcher and carry it without spilling.'),
   m(4, 'friends', 2, 'banyan', 'বন্ধুদের খোঁজে', 'Find your friends', 'বাবু, মন্টু আর কাদের কোথায়?', 'Where are Babu, Montu and Kader?'),

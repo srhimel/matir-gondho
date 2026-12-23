@@ -8,7 +8,7 @@ export class Input {
   live = true; touch = matchMedia('(pointer: coarse)').matches;
   private down = new Set<string>(); private subs: ((a: Action) => void)[] = []; private stick = { id: -1, x0: 0, y0: 0, x: 0, y: 0 }; private runBtn = false;
   constructor(surface: HTMLElement, ui: { stick: HTMLElement; knob: HTMLElement; act: HTMLElement; run: HTMLElement }) {
-    addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest?.('input, select')) return; const a = KEYS[e.code]; const btn = (e.target as HTMLElement).closest?.('button'); if (a && !(btn && a === 'act')) { if (a === 'menu' || e.code === 'Space') e.preventDefault(); if (!e.repeat) this.fire(a); } if (e.code.startsWith('Arrow')) e.preventDefault(); this.down.add(e.code); });
+    addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest?.('input, select')) return; const a = KEYS[e.code]; const btn = (e.target as HTMLElement).closest?.('button'); if (a && !(btn && a === 'act' && e.code !== 'KeyE')) { if (a === 'menu' || e.code === 'Space') e.preventDefault(); if (!e.repeat) this.fire(a); } if (e.code.startsWith('Arrow')) e.preventDefault(); this.down.add(e.code); });
     addEventListener('keyup', (e) => this.down.delete(e.code)); addEventListener('blur', () => { this.down.clear(); this.drop(); });
     let drag = -1, px = 0; const pinch = new Map<number, number>();
     surface.addEventListener('pointerdown', (e) => { drag = e.pointerId; px = e.clientX; pinch.set(e.pointerId, e.clientY); });
@@ -19,7 +19,7 @@ export class Input {
     ui.stick.addEventListener('pointerdown', (e) => { ui.stick.setPointerCapture(e.pointerId); const b = ui.stick.getBoundingClientRect(); s.id = e.pointerId; s.x0 = b.left + b.width / 2; s.y0 = b.top + b.height / 2; mv(e); });
     const mv = (e: PointerEvent) => { if (e.pointerId !== s.id) return; let dx = (e.clientX - s.x0) / R, dy = (e.clientY - s.y0) / R; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } s.x = dx; s.y = dy; ui.knob.style.transform = `translate(${dx * R}px, ${dy * R}px)`; };
     ui.stick.addEventListener('pointermove', mv); for (const t of ['pointerup', 'pointercancel']) ui.stick.addEventListener(t, () => this.drop()); this.knob = ui.knob;
-    ui.act.addEventListener('click', () => this.fire('act')); ui.run.addEventListener('click', () => { this.runBtn = !this.runBtn; ui.run.setAttribute('aria-pressed', String(this.runBtn)); });
+    ui.act.addEventListener('click', () => { ui.act.blur(); this.fire('act'); }); ui.run.addEventListener('click', () => { this.runBtn = !this.runBtn; ui.run.setAttribute('aria-pressed', String(this.runBtn)); });
   }
   private knob: HTMLElement;
   private drop() { Object.assign(this.stick, { id: -1, x: 0, y: 0 }); this.knob.style.transform = ''; }

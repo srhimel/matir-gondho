@@ -50,7 +50,7 @@ export class Ground {
           vec3 n1 = texture2D( tNoise, p * 0.021 ).rgb, n2 = texture2D( tNoise, p * 0.093 ).rgb;
           float edge = ( n2.g - 0.5 ) * 1.1 + ( n1.b - 0.5 ) * 0.8;
           vec3 gr = mix( texture2D( tGrass, p * 0.26 ).rgb, texture2D( tGrass, p.yx * 0.11 + 0.3 ).rgb, 0.4 );
-          vec3 lush = vec3( 0.84, 1.03, 0.78 ), dry = vec3( 1.24, 1.08, 0.86 );
+          vec3 lush = vec3( 0.88, 0.99, 0.84 ), dry = vec3( 1.24, 1.08, 0.86 );
           float dryness = clamp( n1.r * 1.5 - 0.38 + ( uSeason > 1.5 ? 0.3 : 0.0 ) - ( uSeason > 0.5 && uSeason < 1.5 ? 0.45 : 0.0 ) - smoothstep( 5.0, 0.5, vMask.z ) * 0.5, 0.0, 1.0 );
           vec3 col = gr * mix( lush, dry, dryness );
           vec3 dirt = texture2D( tDirt, p * 0.24 ).rgb;

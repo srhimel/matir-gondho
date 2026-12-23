@@ -17,6 +17,8 @@ export class Npc extends Actor {
   constructor(who: Person, v: Village, hour: number) { super(makeCast(who.id), v); this.who = who; this.spot = this.at(hour); this.r = rng(who.id.length * 97 + who.id.charCodeAt(0)); this.gait.stride = this.puppet.height > 1.45 ? 1.6 : 1.45; this.settle(true); }
   private at(h: number) { let s = this.who.spots[this.who.spots.length - 1]; for (const q of this.who.spots) if (h >= q.h) s = q; return s; }
   private settle(jump = false) { const s = this.spot; if (jump) this.place(s.x, s.z, s.yaw); this.goalYaw = s.yaw; this.settled = true; this.lift = s.seat ?? 0; this.setProp(s.prop ?? ''); this.gait.idle = s.pose ?? 'idle'; }
+  /** Give the villager back to their timetable: they walk to where they should be. */
+  goHome(pace = 1.5) { this.hired = false; this.settled = false; this.gait.idle = 'idle'; this.puppet.face('calm'); this.goTo(this.spot.x, this.spot.z, pace, () => this.settle()); }
   private setProp(id: string) { if (id === this.propId) return; this.prop?.removeFromParent(); this.prop = null; this.propId = id; if (!id) return; const o = asset(id).make().root; if (id === 'rod') this.puppet.hold(o, 'handR', [0, -0.05, 0.05], [1.15, 0, 0]); else { o.position.set(0.95, 0, 0.1); this.root.add(o); } this.prop = o; }
   tick(dt: number, hour: number, player: THREE.Vector3, near: boolean) {
     if (!this.hired) {
@@ -45,11 +47,13 @@ export class PloughTeam {
 type Mode = 'idle' | 'eat' | 'go' | 'follow';
 /** Hens, goats, the calf and Bhulu the dog. */
 export class Critter extends Actor {
+  /** Something else (the herd, a mission) is moving this animal. */
+  hired = false;
   home: [number, number]; range: number; mode: Mode = 'idle'; leader: { pos: THREE.Vector3; speed?: number } | null = null; eat: string; shy: number; private t = Math.random() * 4; private r = Math.random; vRun: number;
   constructor(p: Puppet, v: Village, x: number, z: number, o: { range?: number; eat?: string; shy?: number; pace?: number; run?: number; r?: number; stride?: number }) { super(p, v); this.home = [x, z]; this.range = o.range ?? 4; this.eat = o.eat ?? 'graze'; this.shy = o.shy ?? 0; this.pace = o.pace ?? 0.7; this.vRun = o.run ?? 3; this.radius = o.r ?? 0.2; this.gait.stride = o.stride ?? 0.9; this.gait.runAt = this.pace * 2; if (!p.poses.run) this.gait.run = p.poses.flap ? 'flap' : 'walk'; this.place(x + (this.r() - 0.5) * 2, z + (this.r() - 0.5) * 2, this.r() * 6.28); }
   private tx = 0; private tz = 0;
   tick(dt: number, player: THREE.Vector3) {
-    const dx = this.pos.x - player.x, dz = this.pos.z - player.z, d = Math.hypot(dx, dz); this.root.visible = d < 60; if (d > 60) return;
+    if (this.hired) return; const dx = this.pos.x - player.x, dz = this.pos.z - player.z, d = Math.hypot(dx, dz); this.root.visible = d < 60; if (d > 60 && !this.leader) return;
     if (this.leader) { const L = this.leader.pos, q = Math.hypot(L.x - this.pos.x, L.z - this.pos.z), stop = this.leader === (player as unknown) ? 1.5 : 1.3; if (q > stop + (this.speed > 0.2 ? 0 : 0.8)) this.walk((L.x - this.pos.x) / q, (L.z - this.pos.z) / q, q > 4 ? this.vRun : q > 2.2 ? Math.max(this.pace * 1.6, Math.min(this.vRun, (this.leader.speed ?? 1.5) * 1.05)) : this.pace, dt); else this.walk(0, 0, 0, dt); this.gait.idle = 'idle'; this.update(dt); return; }
     if (this.shy && d < this.shy) { this.walk(dx / d, dz / d, this.vRun, dt); this.mode = 'idle'; this.t = 1; this.update(dt); return; }
     if ((this.t -= dt) < 0) { const k = this.r(); this.mode = k < 0.45 ? 'eat' : k < 0.75 ? 'go' : 'idle'; this.t = 2 + this.r() * 5; if (this.mode === 'go') { const a = this.r() * 6.28, q = this.r() * this.range; this.tx = this.home[0] + Math.cos(a) * q; this.tz = this.home[1] + Math.sin(a) * q; } }

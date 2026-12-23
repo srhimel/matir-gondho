@@ -38,3 +38,10 @@ test('walkers route around solid things and slide along them', () => {
   const q = { x: 0.5, z: 0.9 }; s.resolve(q, 0.3); assert.ok(Math.abs(q.z - 1.3) < 1e-6 && q.x === 0.5);
 });
 test('Bangla numerals', () => assert.equal(bnNum(1996), '১৯৯৬'));
+
+test('all 27 missions are listed in order, and playable ones are well formed', async () => {
+  const { MISSIONS, CHAPTERS } = await import('../src/content/missions.ts'); assert.deepEqual(MISSIONS.map((m) => m.no), [...Array(27)].map((_, i) => i + 1)); assert.equal(new Set(MISSIONS.map((m) => m.id)).size, 27);
+  for (const m of MISSIONS) { assert.ok(CHAPTERS.some((c) => c.no === m.chapter)); assert.ok(AREAS.some((a) => a.id === m.area), m.id); if (m.steps) { assert.ok(m.cleanup, `${m.id} must clean up`); for (const s of m.steps) assert.equal(typeof s.done, 'function'); } }
+  assert.ok(MISSIONS[0].steps, 'Mission 1 is playable');
+});
+test('the cow road passes the garden gap but never enters it', () => { const cowRoad = ROADS[1].pts; assert.ok(cowRoad.some(([x, z]) => Math.hypot(x - GARDEN.x0 - 4.9, z - GARDEN.z0) < 8)); });

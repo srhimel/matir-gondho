@@ -1,7 +1,7 @@
 # মাটির গন্ধ: development plan
 
 Source: *Game Storyboard: মাটির গন্ধ, The 90s Village Life* (7 chapters, 27 missions).
-Status: **Phase 1 complete.** Next: **Mission 1, গরু মাঠে নেওয়া.**
+Status: **Phase 1 and Mission 1 complete.** Next: **Mission 2, বাবাকে হাল চাষে সাহায্য.**
 
 ## 1. What the storyboard asks for
 
@@ -39,6 +39,7 @@ Names I invented, easy to change: village শিমুলতলী, sister ম�
 ## 4. How the work is organised
 
 - **Phase 1, done:** environment, 174 assets, village, day and weather, player, villagers, dialogue, mission engine, save, menus, touch controls.
+- **Mission 1, done:** opening scene with the storyboard dialogue, rope and gate, leading two cows, sulking, the vegetable garden, two endings.
 - **From here:** one playable mission per go. Each go ends with a build you can play.
 
 A mission is finished when: it can be completed start to end by keyboard and by touch; its storyboard dialogue is in, word for word; leaving halfway puts the world back; it saves; earlier missions still pass.
@@ -49,7 +50,7 @@ New system = what has to be built that later missions reuse.
 
 | # | Mission | Core play | New system |
 |---|---|---|---|
-| 1 | গরু মাঠে নেওয়া | Wake-up scene, find rope, open gate, lead two cows, keep them off the vegetables | Leading animals on a rope, room scene, carried items |
+| 1 ✓ | গরু মাঠে নেওয়া | Wake-up scene, find rope, open gate, lead two cows, keep them off the vegetables | Leading animals on a rope, room scene, carried items |
 | 2 | বাবাকে হাল চাষে সাহায্য | Bring water and gamcha, steer oxen row by row, pull weeds | Field rows that change as you work |
 | 3 | নলকূপ থেকে পানি আনা | Pump in rhythm, carry without spilling | Rhythm and balance meters, breakfast scene |
 | 4 | বন্ধুদের খোঁজে | Find three friends from hints | Friends who follow you |

@@ -34,6 +34,11 @@ export class Sound {
   pump() { if (!this.c) return; this.tone(this.sfx, 'sawtooth', [340, 520, 380], 0.22, 0.02, { lp: 1200 }); this.hiss(this.sfx, 900, 0.7, 0.5, 0.16, 0.25, 'bandpass', 700); }
   bark() { if (!this.c) return; for (const a of [0, 0.22]) this.tone(this.sfx, 'sawtooth', [420, 640, 260], 0.12, 0.13, { at: a, lp: 1500 }); }
   moo(v = 0.2, pan = 0) { if (!this.c) return; this.tone(this.at(v, pan), 'sawtooth', [112, 158, 150, 104], 1.5, 0.5, { lp: 520, atk: 0.2, vib: 3 }); }
+  creak() { if (!this.c) return; this.tone(this.sfx, 'sawtooth', [180, 260, 210, 320], 0.7, 0.035, { lp: 900, vib: 14, vr: 17 }); this.hiss(this.sfx, 500, 2, 0.3, 0.06, 0.1); }
+  pat() { if (!this.c) return; for (const a of [0, 0.2]) { this.hiss(this.sfx, 520, 0.8, 0.09, 0.3, a); this.tone(this.sfx, 'sine', [150, 80], 0.09, 0.22, { at: a }); } }
+  bell() { if (!this.c) return; const f = 1150 + Math.random() * 130; this.tone(this.sfx, 'triangle', [f, f * 0.995], 0.34, 0.025); }
+  munch() { if (!this.c) return; for (let i = 0; i < 3; i++) this.hiss(this.sfx, 1500, 1.4, 0.08, 0.12, i * 0.16); }
+  hey() { if (!this.c) return; this.tone(this.sfx, 'triangle', [330, 470, 380], 0.16, 0.09, { lp: 1700 }); }
   thunder() { if (!this.c) return; const d = 0.3 + Math.random() * 1.4; this.hiss(this.amb, 160, 0.4, 3.6, 1.1, d, 'lowpass', 60); this.hiss(this.amb, 900, 0.5, 0.35, 0.3, d, 'bandpass', 200); }
   wings() { if (!this.c) return; for (let i = 0; i < 6; i++) this.hiss(this.sfx, 1100, 1.2, 0.06, 0.09 - i * 0.012, i * 0.075); }
   rooster(v = 0.12, pan = 0) { if (!this.c) return; const to = this.at(v, pan); ([[520, 700, 0.16, 0], [700, 760, 0.18, 0.2], [760, 1050, 0.2, 0.42], [1060, 980, 0.62, 0.64]] as const).forEach(([a, b, d, at]) => this.tone(to, 'sawtooth', [a, b, b * 0.96], d, 0.4, { at, lp: 2600 })); }

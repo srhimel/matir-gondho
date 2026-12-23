@@ -15,6 +15,8 @@ import { makeWater } from './water.ts';
 import { Colliders, Nav } from './nav.ts';
 
 const CELL = 38;
+/** Raju's room is a small set far outside the village. */
+export const ROOM = { x: 0, z: 400 } as const;
 /** Merges placed models by texture and map cell: thousands of parts, a few dozen draw calls. */
 class Batch {
   private cells = new Map<string, { t: TexName; gs: THREE.BufferGeometry[] }>(); extras: THREE.Mesh[] = [];
@@ -88,7 +90,7 @@ export class Village {
       ['banana', -46.8, 17.6, 1], ['banana', -22.6, 11.6, 1], ['banana', -41.6, 1.4, 1], ['banana', -36.4, -10.2, 1], ['banana', -25.4, -9.8, 1], ['banana', -11.6, 4, 1], ['banana', 0.4, 4.4, 1], ['banana', 33.4, 37.8, 1], ['banana', 24, 34, 1], ['banana', 39, -9, 1], ['banana', 28.6, -12.6, 1], ['banana', -60.6, 9, 1], ['banana', 26.4, -5.8, 1],
       ['bamboo', -76, 8, 1], ['bamboo', -80, 13, 1], ['bamboo', -73, 14.6, 1], ['bamboo', 28, -20, 1], ['bamboo', 32, -21, 0.9], ['bamboo', -18, 54, 1], ['bamboo', -24, 57, 1], ['bamboo', -13, 58.4, 1], ['bamboo', 44, -8, 0.9], ['bamboo', -45.6, 31, 1], ['bamboo', 59, 36, 1], ['bamboo', 63, 39, 1], ['bamboo', 7, -13, 0.9]] as [keyof typeof T, number, number, number][]).forEach((t) => tree(...t));
     // wild growth
-    for (let i = 0; i < 620; i++) { const x = r.range(-90, 72), z = r.range(-68, 68); if (plotAt(x, z) || inGarden(x, z, 1) || yardAt(x, z) > 0.1 || ellipse(PASTURE, x, z) < 1.02 || (x > 26 && x < 54 && z > 45 && z < 62)) continue; const q = r(); if (i < 420) { if (this.free(x, z, 0.6)) tree('bush', x, z, r.range(0.7, 1.15)); } else if (this.free(x, z, 3.4) && roadDist(x, z) > 1.6) tree(q < 0.3 ? 'mango' : q < 0.5 ? 'jack' : q < 0.66 ? 'coco' : q < 0.76 ? 'banana' : q < 0.86 ? 'bamboo' : q < 0.93 ? 'tal' : 'shimul', x, z); }
+    for (let i = 0; i < 620; i++) { const x = r.range(-90, 72), z = r.range(-68, 68); if (plotAt(x, z) || inGarden(x, z, 1) || yardAt(x, z) > 0.1 || ellipse(PASTURE, x, z) < 1.02 || (x > 26 && x < 54 && z > 45 && z < 62) || (x > -65 && x < -47 && z > 14 && z < 29)) continue; const q = r(); if (i < 420) { if (this.free(x, z, 0.6)) tree('bush', x, z, r.range(0.7, 1.15)); } else if (this.free(x, z, 3.4) && roadDist(x, z) > 1.6) tree(q < 0.3 ? 'mango' : q < 0.5 ? 'jack' : q < 0.66 ? 'coco' : q < 0.76 ? 'banana' : q < 0.86 ? 'bamboo' : q < 0.93 ? 'tal' : 'shimul', x, z); }
     // the green wall beyond the village: neighbours' groves fading into haze
     for (let i = 0; i < 340; i++) { const side = r(), x = side < 0.42 ? r.range(-136, 70) : side < 0.72 ? r.range(-136, BOUNDS.x0 - 1) : side < 0.85 ? r.range(-130, 70) : r.range(102, 134), z = side < 0.42 ? r.range(-116, BOUNDS.z0 - 1.5) : side < 0.72 ? r.range(-116, 108) : side < 0.85 ? r.range(BOUNDS.z1 + 1.5, 100) : r.range(-110, 100); if (shore(x, z) < 1 || !this.free(x, z, 1.7) || roadDist(x, z) < 1.4) continue; const q = r(); tree(q < 0.36 ? 'mango' : q < 0.52 ? 'jack' : q < 0.68 ? 'coco' : q < 0.78 ? 'tal' : q < 0.93 ? 'bamboo' : 'shimul', x, z, r.range(0.95, 1.35)); }
 
@@ -105,7 +107,8 @@ export class Village {
     const live = (o: Built, x: number, z: number, rot = 0, y = 0) => { o.root.position.set(x, this.ground.y(x, z) + y, z); o.root.rotation.y = rot; this.group.add(o.root); if (o.tick) this.tick.push(o.tick); return o; };
     this.tubeWell = makeTubeWell(); live({ root: this.tubeWell.root }, -27.4, 20, -0.35); this.solid.circle(-27.4, 20, 0.3);
     const cart = makeCart(); live({ root: cart.root }, 37.4, 16.6, 2.2); this.solid.box(37.1, 17, 1.8, 3, 2.2);
-    this.gate = B.cowshedGate().build(); live({ root: this.gate }, -56.98, 13.85, 0, 0.05);
+    this.gate = B.cowshedGate().build(); live({ root: this.gate }, -56.98, 13.85, 0, 0.05); this.tick.push((dt) => { this.gate.rotation.y += (this.gateGoal - this.gate.rotation.y) * (1 - Math.exp(-3.2 * dt)); }); this.setGate(false, true);
+    const room = (this.room = B.rajuRoom().build()); room.position.set(ROOM.x, 0, ROOM.z); const lamp = new THREE.PointLight(0xffe2c0, 5.5, 9, 1.2); lamp.position.set(-0.6, 2.2, 0.6); room.add(lamp); room.visible = false; this.group.add(room);
     const bo = P.boat(), bh = P.boat().use(P.boatHood()); for (const [m, x, z, rot] of [[bo, 80.2, 24.4, 1.25], [bh, 81.6, 18.6, 1.75], [bo, -14.6, 31.8, 0.7]] as const) { const o = m.build(); o.position.set(x, WATER_Y + 0.02, z); o.rotation.y = rot; this.group.add(o); this.boats.push(o); }
     let bt = 0; this.tick.push((dt) => { bt += dt; this.boats.forEach((o, i) => { o.position.y = WATER_Y + 0.02 + Math.sin(bt * 1.1 + i * 2) * 0.03; o.rotation.z = Math.sin(bt * 0.9 + i) * 0.025; o.rotation.x = Math.sin(bt * 0.7 + i * 3) * 0.012; }); });
     // the fair, folded away until Chapter 7
@@ -114,6 +117,8 @@ export class Village {
     await progress(0.85, 'পথঘাট চেনা হচ্ছে');
     this.nav = new Nav((x, z) => (this.deep(x, z) || this.y(x, z) < WATER_Y || this.solid.blocked(x, z, 0.42) ? 99 : roadDist(x, z) < 0.2 ? 0.7 : yardAt(x, z) > 0.5 ? 0.9 : plotAt(x, z) ? 2.6 : inGarden(x, z, 0.5) ? 8 : 1.35));
   }
+  room!: THREE.Object3D; private gateGoal = 0; private gateBox: ReturnType<Colliders['box']> | null = null;
+  setGate(open: boolean, snap = false) { this.gateGoal = open ? -1.75 : 0; if (snap) this.gate.rotation.y = this.gateGoal; if (open && this.gateBox) { this.solid.remove(this.gateBox); this.gateBox = null; } else if (!open && !this.gateBox) this.gateBox = this.solid.box(-56, 13.9, 2, 0.2); }
   /** Decks and steps you can stand on above the terrain. */
   private decks = [
     { x0: 75, x1: 81.8, z0: 21.1, z1: 22.9, y: () => 0.2 },
@@ -121,8 +126,8 @@ export class Village {
     { x0: -7.7, x1: -4.3, z0: 24.3, z1: 28, y: (_x: number, z: number) => 0.12 - Math.floor(Math.max(0, (z - 24.35) / 0.5)) * 0.24 },
   ];
   private deck(x: number, z: number) { return this.decks.find((d) => x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1); }
-  y(x: number, z: number) { const g = this.ground.y(x, z), d = this.deck(x, z); return d ? Math.max(g, d.y(x, z)) : g; }
-  deep(x: number, z: number) { return WATER_Y - this.y(x, z) > WADE; }
+  y(x: number, z: number) { if (z > 300) return 0; const g = this.ground.y(x, z), d = this.deck(x, z); return d ? Math.max(g, d.y(x, z)) : g; }
+  deep(x: number, z: number) { return z < 300 && WATER_Y - this.y(x, z) > WADE; }
   plant(density: number) { this.ground.plant((x, z) => this.keep.some((k) => Math.abs(k.x - x) < k.r * 0.7 && Math.abs(k.z - z) < k.r * 0.7), density); }
 }
 void YARDS;

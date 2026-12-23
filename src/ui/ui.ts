@@ -22,7 +22,7 @@ const WEEK = ['শনিবার', 'রবিবার', 'সোমবার', 
 /** Story day 1 is Saturday, 25 May 1996: 11 Joishtho 1403. */
 export const dateBn = (day: number) => { let d = 10 + day, m = 'জ্যৈষ্ঠ'; if (d > 31) { d -= 31; m = 'আষাঢ়'; } return `${bnNum(d)} ${m} ১৪০৩, ${WEEK[(day - 1) % 7]}`; };
 
-export interface UiHooks { begin: (fresh: boolean) => void; gallery: () => void; toTitle: () => void; prefs: (p: Prefs) => void; hour: (h: number) => void; weather: (w: WeatherId) => void; guide: (a: AreaId | null) => void; startMission: (id: string) => void; reset: () => void; sound: (k: 'tap' | 'page' | 'open') => void }
+export interface UiHooks { begin: (fresh: boolean) => void; gallery: () => void; toTitle: () => void; prefs: (p: Prefs) => void; hour: (h: number) => void; weather: (w: WeatherId) => void; guide: (a: AreaId | null) => void; startMission: (id: string) => void; stopMission: () => void; reset: () => void; sound: (k: 'tap' | 'page' | 'open') => void }
 export interface BookState { save: SaveData; prefs: Prefs; hour: number; weather: WeatherId; x: number; z: number; guide: AreaId | null; states: Record<string, MissionState> }
 
 export class Ui {
@@ -51,6 +51,17 @@ export class Ui {
   showHud(on: boolean) { this.hud.classList.toggle('off', !on); if (!on) { this.setPrompt(null); this.setArrow(null); } }
   async fade(on: boolean, lines: Text[] = [], hold = 0) { this.black.innerHTML = lines.map((l) => `<div>${T(l)}</div>`).join(''); this.black.classList.toggle('on', on); await new Promise((r) => setTimeout(r, 720 + hold * 1000)); }
 
+  // ---- cutscene helpers
+  private eyesE: HTMLElement | null = null; private skipE: HTMLElement | null = null; private tapE: HTMLElement | null = null;
+  /** Eyelids: 0 shut, 1 fully open, null removes them. */
+  eyes(open: number | null) { if (open === null) { this.eyesE?.remove(); this.eyesE = null; return; } if (!this.eyesE) { this.eyesE = el('div', 'eyes', '<i></i><i></i>'); this.root.insertBefore(this.eyesE, this.talk); } this.eyesE.style.setProperty('--o', String(clamp(open))); }
+  skip(f: (() => void) | null) { this.skipE?.remove(); this.skipE = null; if (f) { this.skipE = btn(T({ bn: 'এড়িয়ে যাও', en: 'Skip' }), f, 'skip'); this.root.append(this.skipE); } }
+  /** A big prompt that wants repeated taps. */
+  tap(t: Text | null, f: () => void = () => {}) { this.tapE?.remove(); this.tapE = null; if (t) { this.tapE = btn(`<kbd>E</kbd><span>${T(t)}</span>`, f, 'tapme'); this.root.append(this.tapE); } }
+  pulse() { this.tapE?.animate?.([{ transform: 'translateX(-50%) scale(1.12)' }, { transform: 'translateX(-50%) scale(1)' }], 160); }
+  /** A label or speech bubble that hangs over something in the world. */
+  float(cls: string, html: string) { const e = el('div', 'float ' + cls, html); this.root.insertBefore(e, this.hud); return e; }
+
   // ---- title
   showTitle(hasSave: boolean) {
     this.title.hidden = false; this.title.style.opacity = '1'; this.title.innerHTML = '<h1>মাটির গন্ধ</h1><h2>The Smell of Childhood</h2><p>একটু শৈশবে ফিরে যাওয়া।</p>'; const n = el('nav');
@@ -75,7 +86,7 @@ export class Ui {
   }
   private missions(p: HTMLElement, s: BookState, close: () => void) {
     const L = el('div', 'page', `<h2>কাজের খাতা<span class="en">Mission book</span></h2>`), R = el('div', 'page'); p.append(L, R);
-    const right = () => { const c = CHAPTERS[this.chap - 1]; R.innerHTML = `<h2>${c.title.bn}<span class="en">${c.title.en}</span></h2>`; for (const m of MISSIONS.filter((q) => q.chapter === this.chap)) { const st = s.states[m.id], row = el('div', `mis ${st}`, `<i>${bnNum(m.no)}</i><div><b>${m.title.bn}<span class="en">${m.title.en}</span></b><p>${m.brief.bn}<span class="en">${m.brief.en}</span></p></div>`); if (st === 'open') row.append(btn('শুরু', () => { close(); this.h.startMission(m.id); })); else row.append(el('span', '', { planned: 'শিগগির', locked: 'পরে', active: 'চলছে', done: 'শেষ' }[st as 'planned'])); R.append(row); } };
+    const right = () => { const c = CHAPTERS[this.chap - 1]; R.innerHTML = `<h2>${c.title.bn}<span class="en">${c.title.en}</span></h2>`; for (const m of MISSIONS.filter((q) => q.chapter === this.chap)) { const st = s.states[m.id], row = el('div', `mis ${st}`, `<i>${bnNum(m.no)}</i><div><b>${m.title.bn}<span class="en">${m.title.en}</span></b><p>${m.brief.bn}<span class="en">${m.brief.en}</span></p></div>`); if (st === 'open') row.append(btn('শুরু', () => { close(); this.h.startMission(m.id); })); else if (st === 'done' && m.steps) row.append(btn('আবার', () => { close(); this.h.startMission(m.id); })); else if (st === 'active') row.append(btn('বাদ দাও', () => { close(); this.h.stopMission(); })); else row.append(el('span', '', { planned: 'শিগগির', locked: 'পরে', active: 'চলছে', done: 'শেষ' }[st as 'planned'])); R.append(row); } };
     for (const c of CHAPTERS) { const ms = MISSIONS.filter((q) => q.chapter === c.no), d = ms.filter((q) => s.states[q.id] === 'done').length; const b = btn(`<i>${bnNum(c.no)}</i><div><b>${T(c.title)}</b></div><span>${c.season.bn}<br>${bnNum(d)}/${bnNum(ms.length)}</span>`, () => { this.chap = c.no; this.h.sound('page'); L.querySelectorAll('.chap').forEach((q, i) => q.setAttribute('aria-current', String(i + 1 === c.no))); right(); }, 'chap'); b.setAttribute('aria-current', String(c.no === this.chap)); L.append(b); } right();
   }
   /** The map is painted from the same data that shapes the ground. */
@@ -90,7 +101,7 @@ export class Ui {
     const at = (X: number, Z: number) => [clamp(ox + ((X - MB.x0) / (MB.x1 - MB.x0)) * img.width * S, 30, W - 30), clamp(oy + ((Z - MB.z0) / (MB.z1 - MB.z0)) * img.height * S, 16, H - 16)];
     for (const a of AREAS) { const seen = s.save.seen.includes(a.id), b = btn(T(a.name), () => { s.guide = s.guide === a.id ? null : a.id; this.h.guide(s.guide); g.querySelectorAll('.pin').forEach((q) => q.classList.remove('on')); if (s.guide) b.classList.add('on'); }, `pin ${seen ? '' : 'new'} ${s.guide === a.id ? 'on' : ''}`), [X, Y] = at(a.x, a.z + (a.id === 'home' || a.id === 'cowshed' ? 6 : a.id === 'tea' ? 5 : 0) - (a.id === 'cowshed' ? 13 : 0)); b.style.left = X + 'px'; b.style.top = Y + 'px'; g.append(b); } const me = el('div', 'me'), [X, Y] = at(s.x, s.z); page.scrollLeft = X - page.clientWidth / 2; me.style.left = X + 'px'; me.style.top = Y + 'px'; g.append(me, el('div', 'hint', T({ bn: 'জায়গায় চাপ দিলে পথ দেখাবো', en: 'Pick a place and I will show the way' })));
   }
-  private album(p: HTMLElement, s: BookState) { const g = el('div', 'page wide', `<h2>স্মৃতির অ্যালবাম<span class="en">Memory album</span></h2>`), a = el('div', 'album'); AREAS.forEach((q, i) => { const src = s.save.photos[q.id], seen = s.save.seen.includes(q.id), f = el('figure', seen ? '' : 'none'); f.style.setProperty('--r', `${((i * 37) % 5) - 2}deg`); if (src) { const im = el('img'); im.src = src; im.alt = q.name.en; f.append(im); } else f.append(el('div', '', seen ? '' : '?')); f.append(el('figcaption', '', T(q.name))); a.append(f); }); g.append(a); p.append(g); }
+  private album(p: HTMLElement, s: BookState) { const g = el('div', 'page wide', `<h2>স্মৃতির অ্যালবাম<span class="en">Memory album</span></h2>`), a = el('div', 'album'); AREAS.forEach((q, i) => { const src = s.save.photos[q.id], seen = s.save.seen.includes(q.id), f = el('figure', seen ? '' : 'none'); f.style.setProperty('--r', `${((i * 37) % 5) - 2}deg`); if (src) { const im = el('img'); im.src = src; im.alt = q.name.en; f.append(im); } else f.append(el('div', '', seen ? '' : '?')); f.append(el('figcaption', '', T(q.name))); a.append(f); }); for (const m of MISSIONS) { const src = s.save.photos['m-' + m.id]; if (!src) continue; const f = el('figure'), im = el('img'); f.style.setProperty('--r', `${((m.no * 31) % 5) - 2}deg`); im.src = src; im.alt = m.title.en; f.append(im, el('figcaption', '', T(m.title))); a.prepend(f); } g.append(a); p.append(g); }
   private settings(p: HTMLElement, s: BookState, close: () => void) {
     const L = el('div', 'page', `<h2>সেটিংস<span class="en">Settings</span></h2>`), R = el('div', 'page', `<h2>সময় ও আবহাওয়া<span class="en">Time and weather</span></h2>`); p.append(L, R); const P = s.prefs, save = () => this.h.prefs(P);
     const slide = (t: Text, k: 'music' | 'sound') => { const r = el('label', 'row', `<span>${T(t)}</span>`), i = el('input'); i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.05'; i.value = String(P[k]); i.addEventListener('input', () => { P[k] = +i.value; save(); }); r.append(i); L.append(r); }; slide({ bn: 'বাঁশির সুর', en: 'Music' }, 'music'); slide({ bn: 'গ্রামের শব্দ', en: 'Village sounds' }, 'sound');

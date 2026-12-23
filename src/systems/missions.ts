@@ -2,7 +2,7 @@
 // It knows nothing about Three.js: the game is passed in as a context, so missions can be tested in Node.
 export interface Text { bn: string; en: string }
 export interface Step<C> {
-  text: Text;
+  text: Text | ((c: C) => Text);
   /** Where the marker points. */
   at?: (c: C) => readonly [number, number] | null;
   enter?: (c: C) => void | Promise<void>;
@@ -12,11 +12,15 @@ export interface Step<C> {
 }
 export interface Mission<C> {
   id: string; no: number; chapter: number; title: Text; brief: Text; area: string;
+  /** The first step shows the title itself, after its opening scene. */
+  ownTitle?: boolean;
+  /** Step to return to when a saved game is resumed. */
+  resume?: (step: number) => number;
   /** Side activity: never blocks the story. */
   optional?: boolean;
   needs?: string[];
   steps?: Step<C>[];
-  setup?: (c: C) => void | Promise<void>;
+  setup?: (c: C, atStep: number) => void | Promise<void>;
   finish?: (c: C) => void | Promise<void>;
   /** Always runs when the mission ends or is abandoned: put the world back. */
   cleanup?: (c: C) => void;
@@ -30,13 +34,13 @@ export class MissionRunner<C> {
   private busy = false;
   constructor(list: Mission<C>[], ctx: C) { this.list = list; this.ctx = ctx; }
   state(m: Mission<C>): MissionState {
-    if (this.done.has(m.id)) return 'done'; if (this.active === m) return 'active'; if (!m.steps?.length) return 'planned';
+    if (this.active === m) return 'active'; if (this.done.has(m.id)) return 'done'; if (!m.steps?.length) return 'planned';
     return (m.needs ?? []).every((n) => this.done.has(n)) ? 'open' : 'locked';
   }
   get current(): Step<C> | null { return this.active?.steps?.[this.step] ?? null; }
   async start(id: string, atStep = 0) {
     const m = this.list.find((q) => q.id === id); if (!m?.steps?.length || this.active || this.busy) return false;
-    this.busy = true; this.active = m; this.step = atStep; try { await m.setup?.(this.ctx); this.onChange('start', m); await this.current?.enter?.(this.ctx); } finally { this.busy = false; } return true;
+    this.busy = true; this.active = m; this.step = atStep; try { await m.setup?.(this.ctx, atStep); this.onChange('start', m); await this.current?.enter?.(this.ctx); } finally { this.busy = false; } return true;
   }
   stop() { const m = this.active; if (!m) return; this.active = null; this.step = -1; m.cleanup?.(this.ctx); this.onChange('stop', m); }
   /** Call every frame. Returns a promise only when a step changed. */
