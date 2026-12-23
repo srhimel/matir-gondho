@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>মাটির গন্ধ</title>
+<meta name="claude:search" content="মাটির গন্ধ (Matir Gondho, The Smell of Childhood) is a browser adventure game set in a Bangladeshi village in 1996. You play Raju, an eleven-year-old boy, and explore a hand-made 3D village with a pond, paddy fields, market, school and river ghat, day, night and monsoon weather. Cosy life-sim in the spirit of Stardew Valley, in Bangla with English subtitles.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  html, body { margin: 0; height: 100%; background: #21382d; overflow: hidden }
+  #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 14px; background: #21382d; color: #f6e7c4; font-family: 'Hind Siliguri', sans-serif; text-align: center; transition: opacity .9s }
+  #loading h1 { font: 400 clamp(56px, 12vw, 104px)/1.15 'Galada', serif; margin: 0; color: #f7dfa6 }
+  #loading p { margin: 0; font-size: 17px }
+  #loading i { display: block; width: min(300px, 70vw); height: 6px; border-radius: 3px; background: #16271f; overflow: hidden }
+  #loading i b { display: block; height: 100%; width: 3%; background: #efa42a; transition: width .3s }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="মাটির গন্ধ গেম"></canvas>
+<div id="ui"></div>
+<div id="loading"><h1>মাটির গন্ধ</h1><i><b></b></i><p>শিমুলতলী গ্রাম জেগে উঠছে</p></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
