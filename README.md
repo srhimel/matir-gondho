@@ -35,8 +35,9 @@ npm run build    # writes dist/index.html
 | `src/world` | Map data, terrain, water, weather, village layout, path finding |
 | `src/entities` | Player, villagers, animals, football |
 | `src/assets` | Every model, texture and animation, plus `registry.ts`, the full list |
-| `src/content/folk.ts`, `secrets.ts` | Villagers outside the missions, and the twelve hidden surprises | `src/content/bazar.ts` (people) and `src/world/hat.ts` (layout) run the হাট.
-| `src/audio` | The azaan, cows and narrator, with their licences in `CREDITS.md` |
+| `src/content/folk.ts`, `secrets.ts` | Villagers outside the missions, and the twelve hidden surprises |
+| `src/content/bazar.ts`, `src/world/hat.ts`, `src/assets/bazar.ts` | The হাট: its people, its layout, its stalls and goods |
+| `src/audio` | The azaan, cows, narrator, market crowd and sellers' calls, with their licences in `CREDITS.md` |
 | `src/ui` | Menus, dialogue, asset gallery |
 | `tools` | Contact sheet of all assets (`/tools/sheet.html?cat=people` while the dev server runs) and scripted play tests |
 
