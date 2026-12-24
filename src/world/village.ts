@@ -12,7 +12,7 @@ import { makeCart, makeNagordola, makeTubeWell, type Built } from '../assets/reg
 import { HAT_YARD, MATS, STALLS } from './hat.ts';
 import * as Z from '../assets/bazar.ts';
 import * as Q from '../assets/para.ts';
-import { CLIMB, JUTE, LAKE, LEAN, OLD_BOUNDS, OPEN, PLAYFIELD, STOVE, SWING, inJute } from './land.ts';
+import { CLIMB, JUTE, LAKE, LEAN, LOG, OLD_BOUNDS, OPEN, PLAYFIELD, STOVE, SWING, inJute } from './land.ts';
 import { BOUNDS, GARDEN, OLD_ROADS, OLD_YARDS, PASTURE, ROADS, WADE, WATER_Y, YARDS, ellipse, inGarden, plotAt, riverX, roadDist, shore, yardAt } from './map.ts';
 import { Ground, type Shade } from './ground.ts';
 import { makeWater } from './water.ts';
@@ -142,6 +142,7 @@ export class Village {
     // near home
     a(Q.yardStove(), ...STOVE, { rot: 0.1, col: [0.9, 0.7] }); this.smokes.push([STOVE[0], 0.9, STOVE[1]]); a(P.mat(), STOVE[0] - 1.25, STOVE[1] + 0.1, { rot: 0.1, s: 0.55 }); a(Q.woodPile(), -46.2, 7.2, { rot: 1.4, col: [1.6, 1.1] }); a(Q.swingFrame(), SWING.x, SWING.z); for (const s of [-1, 1]) this.solid.box(SWING.x + s * 1.1, SWING.z, 0.2, 2); a(Q.hopCourt(), -33.4, 25.4, { rot: 0.35 }); a(Q.grindStone(), -41.4, 11.9, { rot: 0.5 });
     if (!this.solid.blocked(CLIMB[0], CLIMB[1], 0.6)) a(N.mangoTree(2), ...CLIMB, { rot: 1, s: 1.05, col: 0.36, shade: 2.6 }); a(Q.leaningPalm(), LEAN.x, LEAN.z, { rot: LEAN.yaw, col: 0.3 });
+    a(Q.fallenLog(), LOG.x, LOG.z, { rot: LOG.yaw, col: [1.9, 0.4] });
     a(Q.dhekiBase(), -10.8, 8.4, { rot: Math.PI / 2, col: [0.6, 1.6] }); a(Q.paddyMat(), 35.6, -6.9, { rot: 0.1 }); a(Q.paddyMat(2.6, 1.8), -4.2, 11, { rot: -0.1 });
     // the west: four homes, a cattle shed, the lake's bathing steps
     a(B.mudHouse({ w: 6.2, d: 3.8, wall: '#c99a6a', band: '#4f6d5a', door: '#6a3a2a', seed: 11 }), -112, -13.4, { col: [6.8, 5.4, 0, 0.5], shade: 5 }); a(B.mudHouse({ w: 5.4, d: 3.6, roof: 'thatch', wall: '#b88a5c', band: '#7a4a3a', seed: 12 }), -121, -14, { col: [6, 5.2, 0, 0.5], shade: 5 }); a(B.mudHouse({ w: 6, d: 3.8, wall: '#d2a878', band: '#5a5f7a', door: '#2f6486', seed: 13 }), -130, -12.6, { rot: 0.12, col: [6.6, 5.4, 0, 0.5], shade: 5 }); this.lamps.push([-112, 2.1, -9.4], [-121, 2.1, -10], [-130, 2.1, -8.6]); this.smokes.push([-116.4, 2.6, -12.6], [-133.6, 2.8, -11]);

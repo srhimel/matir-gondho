@@ -27,5 +27,7 @@ export const CLIMB: [number, number] = [-10.6, -9.6];
 export const LEAN = { x: 13.2, z: 38.6, yaw: Math.PI };
 /** Where the children play blind man's buff; they move to whichever is nearest. */
 export const SITES: [number, number][] = [[-4, -12.4], [-43, 103], [-97, -17.6]];
+/** The fallen log on the canal bend where the newlyweds sit, looking at the water. */
+export const LOG = { x: -4.4, z: 63.1, yaw: Math.PI };
 /** Bushes are kept out of these: [x, z, radius]. */
 export const OPEN: [number, number, number][] = [...SITES.map(([x, z]): [number, number, number] => [x, z, 4.4]), [CLIMB[0], CLIMB[1], 2.8], [SWING.x, SWING.z, 2.8], [LEAN.x - 1, LEAN.z, 3], [LEAN.x - 4, LEAN.z + 5, 3.4], [-34, 25.4, 2.6], [-101.8, -11, 3], [CLIMB[0] + 1, CLIMB[1] + 5, 3]];

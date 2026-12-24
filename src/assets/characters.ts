@@ -96,6 +96,9 @@ export class Puppet {
 
 const sin = Math.sin, abs = Math.abs, PI = Math.PI;
 /** Rhythms that a moving prop has to share with the pose. */
+export const LOVE_ROUND = 24;
+/** Watching the water, turning to each other, a kiss, then he points at a boat. */
+export const loveBeat = (t: number) => { const q = t % LOVE_ROUND, near = smooth(7, 9, q) * (1 - smooth(15, 16.6, q)); return { near, kiss: smooth(9.4, 10.4, q) * (1 - smooth(13.4, 14.4, q)), point: smooth(17.4, 18.4, q) * (1 - smooth(21, 22, q)) }; };
 export const CAST_ROUND = 8, SWING_RATE = 1.85, SKIP_RATE = 7;
 /** Forward swing is negative x. L is the character's left (+x). */
 export const PEOPLE_POSES: Record<string, PoseFn> = {
@@ -143,6 +146,11 @@ export const PEOPLE_POSES: Record<string, PoseFn> = {
   tuck: (_t, _p, s) => { s('legL', -2.05, 0, 0.12); s('legR', -2.05, 0, -0.12); s('shinL', 2.2); s('shinR', 2.2); s('spine', 0.35); s('armL', -1.3, 0, 0.5); s('armR', -1.3, 0, -0.5); },
   tyre: (t, p, s) => { PEOPLE_POSES.run(t, p, s); s('armR', 0.4 + sin(t * 11.5) * 0.7, 0, 0.1); s('foreR', 0.9); s('spine', 0.18); },
   water: (t, p, s) => { PEOPLE_POSES.idle(t, p, s); s('armR', -0.8, 0, -0.12 + sin(t * 1.1) * 0.35); s('foreR', -0.3); s('spine', 0.18, sin(t * 1.1) * 0.2); s('head', 0.18); },
+  // two newlyweds on a log, sharing one clock: he sits on her right, she on his left
+  loveHe: (t, p, s) => { const { near, kiss, point } = loveBeat(t); PEOPLE_POSES.sit(t, p, s); s('armL', 0.3, 0, 0.8); s('foreL', -0.25, 0, 0.15); s('armR', -point * 0.95, 0, 0.05 + kiss * 0.12); s('foreR', point * 0.6 - kiss * 0.15, 0, kiss * 0.25); s('spine', 0.05, near * 0.22, -0.05 - near * 0.05 - kiss * 0.05); s('head', near * 0.2, near * 0.95 - point * 0.3, -0.12 + kiss * 0.04); },
+  loveShe: (t, p, s) => { const { near, kiss, point } = loveBeat(t); PEOPLE_POSES.sit(t, p, s); s('armL', -0.05, 0, -0.1); s('foreL', -0.05, 0, -0.3); s('armR', -0.05, 0, 0.02); s('foreR', 0, 0, 0.12); s('spine', 0.05, -near * 0.22, 0.13 + kiss * 0.03); s('head', 0.06 - near * 0.3, -near * 0.95 + point * 0.2, 0.3 * (1 - near)); },
+  // a little apart, hands in the lap, when somebody walks up
+  bashful: (t, p, s) => { PEOPLE_POSES.sit(t, p, s); s('armL', 0, 0, -0.14); s('armR', 0, 0, 0.14); s('foreL', 0, 0, -0.25); s('foreR', 0, 0, 0.25); s('head', 0.3 + sin(t * 1.1) * 0.04, sin(t * 0.7) * 0.15); },
   // an umbrella, or a bunch of balloons, held up in front of the shoulder
   umbrella: (t, p, s) => { if (p.speed > 0.05) PEOPLE_POSES.walk(t, p, s); else PEOPLE_POSES.idle(t, p, s); s('armR', p.speed > 0.05 ? sin(t * 8.2 * Math.max(0.6, p.speed)) * 0.5 - 0.25 : -0.25, 0, 0.08); s('foreR', -1.6); },
   // দাঁড়িপাল্লা: the hand scales held out while the other hand adds a little more
