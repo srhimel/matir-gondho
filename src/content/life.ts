@@ -12,6 +12,7 @@ import { clamp, damp, smooth } from '../core/util.ts';
 import { ROADS, WATER_Y, riverX } from '../world/map.ts';
 import { CLIMB, LAKE, LEAN, SITES, SWING } from '../world/land.ts';
 import { DHEKI, NEIGHBOURS, WHEEL, type Neighbour } from './neighbours.ts';
+import { Couple } from './couple.ts';
 import { Drips, T2, bn, setAt } from './tools.ts';
 
 const near = (a: { x: number; z: number }, x: number, z: number, r: number) => Math.hypot(a.x - x, a.z - z) < r;
@@ -43,7 +44,7 @@ export class Life {
   joy = 0;
 
   constructor(g: Game) {
-    this.g = g; const v = g.village, tier = clamp(g.tier, 0, 2), add = (o: THREE.Object3D) => { g.scene.add(o); return o; }; this.drips = new Drips(g); this.dust = new Drips(g, 0xc9a273); this.grain = new Drips(g, 0xe3c46a);
+    this.g = g; const v = g.village, tier = clamp(g.tier, 0, 2), add = (o: THREE.Object3D) => { g.scene.add(o); return o; }; this.couple = new Couple(g); this.drips = new Drips(g); this.dust = new Drips(g, 0xc9a273); this.grain = new Drips(g, 0xe3c46a);
     for (const w of NEIGHBOURS) { if ((w.tier ?? 0) > tier) continue; const n = new Npc(w, v, g.hour); n.ghost = true; if (w.hat !== undefined) { wear(n.puppet, w.hat, CAST[w.id].look.head); if (typeof w.hat === 'number') n.gait.walk = 'load'; } add(n.root); this.people.push({ n, w }); g.add({ id: 'life-' + w.key, x: 0, z: 0, r: 1.8, y: n.puppet.height + 0.35, follow: n, label: T2('কথা বলো', 'Talk'), when: () => n.root.visible && !g.missions.active, act: () => this.chat(n, w) }); }
     Npc.onSay = (n, w) => this.say(n, w[0], w[1], 2.8);
     // the swing
@@ -74,6 +75,7 @@ export class Life {
     const crit = (p: ConstructorParameters<typeof Critter>[0], x: number, z: number, o: ConstructorParameters<typeof Critter>[4]) => { const q = new Critter(p, v, x, z, o); g.critters.push(q); add(q.root); }, H = { range: 4, eat: 'peck', shy: 1.5, pace: 0.55, run: 2.6, r: 0.14, stride: 0.55 };
     crit(cowWhite(), -101.8, -11.3, { range: 0.01, r: 0.5, pace: 0.6, stride: 0.9 }); crit(goat('#5a3a28'), -109, -2.6, { range: 5, r: 0.24, stride: 0.6 }); crit(goat('#efe6d8', '#211a18'), 20, 103, { range: 5, r: 0.24, stride: 0.6 }); for (let i = 0; i < 3; i++) crit(hen(i), -124 + i, -6, H); for (let i = 0; i < 2; i++) crit(hen(i + 1), -3 + i, 104.6, H); for (let i = 0; i < 2; i++) crit(duck(i), 64 + i, 109, { ...H, shy: 1 });
   }
+  private couple!: Couple;
   /** Something of Raju's own is going on here. */
   private busy = false;
   private say(a: Actor, b: string, e: string, sec = 2.6, pitch = 0) { const g = this.g; a.puppet.talk(Math.min(1.8, sec)); if (g.mini || g.state !== 'play' || g.missions.active || this.speaking > 1 || !near(g.player.pos, a.pos.x, a.pos.z, 10)) return; this.speaking++; void g.wait(sec).then(() => this.speaking--); const low = ['floor', 'squat', 'sew', 'cook', 'wash', 'sit'].includes(a.gait.idle); g.label('life-' + a.root.id, () => [a.pos.x, a.root.position.y + (low ? 1.1 : a.puppet.height + 0.3), a.pos.z], `${b}<span class="en">${e}</span>`, 'bubble', sec); g.sound.talk(pitch || (a.puppet.height < 1.45 ? 330 : 190)); }
@@ -112,6 +114,7 @@ export class Life {
   tick(dt: number) {
     const g = this.g, p = g.player, f = g.rig.focus, h = g.hour, v = g.village, inside = g.state === 'title' || p.pos.z > 300; this.time += dt; this.drips.tick(dt); this.dust.tick(dt); this.grain.tick(dt); const rain = g.atmo.now.rain > 0.3, play = h > 6.4 && h < 18 && !rain, busy = !!g.missions.active, film = g.rig.mode === 'film', cam = g.rig.cam.position;
     const see = (a: Actor, on: boolean, r = 62) => { const d = Math.hypot(a.pos.x - f.x, a.pos.z - f.z); return (a.root.visible = on && !inside && d < r && !(film && busy && near(cam, a.pos.x, a.pos.z, 4))); };
+    this.couple.tick(dt, inside);
     // neighbours
     for (const { n, w } of this.people) { const d = Math.hypot(n.pos.x - f.x, n.pos.z - f.z), here = n.here, dh = Math.hypot(here.x - f.x, here.z - f.z); if (d > 95 && dh > 95 && !w.far) { n.root.visible = false; if (this.time % 0.6 < dt) n.tick(0.02, h, f, false); continue; } n.tick(dt, h, f, w.far || d < 62); if (n.root.visible) n.root.visible = !inside && !(rain && !w.shelter && !['kumar', 'tanti', 'morium'].includes(w.key)) && !(w.shy && busy && d < 30) && !(film && busy && near(cam, n.pos.x, n.pos.z, 4)); }
     // what their work stirs up
