@@ -7,6 +7,8 @@ export class CameraRig {
   cam = new THREE.PerspectiveCamera(36, 1, 0.3, 520); yaw = 0; dist = 13.5; focus = new THREE.Vector3(); mode: 'follow' | 'talk' | 'rest' | 'film' = 'follow';
   private goal = 13.5; private pitch = 0.6; private p = new THREE.Vector3(); private l = new THREE.Vector3(); private talkAt = new THREE.Vector3(); private talkYaw = 0; private shots: Shot[] = []; private si = 0; private loop = true; private st = 0; onCut?: () => void; private g: Ground; private d = 13.5;
   constructor(g: Ground) { this.g = g; }
+  /** Follow distance; returns the old one so it can be put back. */
+  setDist(d: number) { const o = this.goal; this.goal = clamp(d, 6, 24); return o; }
   zoom(n: number) { this.goal = clamp(this.goal * (1 + n * 0.11), 6, 24); }
   talk(a: THREE.Vector3, b: THREE.Vector3) { this.mode = 'talk'; this.talkAt.copy(a).lerp(b, 0.5); let y = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2; if (Math.cos(y - this.yaw) < 0) y += Math.PI; this.talkYaw = this.yaw + clamp(Math.atan2(Math.sin(y - this.yaw), Math.cos(y - this.yaw)), -0.75, 0.75); }
   /** Play shots; `loop` cycles them, otherwise the last frame holds. */

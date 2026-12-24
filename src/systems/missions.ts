@@ -19,6 +19,14 @@ export interface Mission<C> {
   /** Side activity: never blocks the story. */
   optional?: boolean;
   needs?: string[];
+  /** Hours it can begin; outside them the game moves to the next good morning. */
+  hours?: [number, number];
+  /** Earliest story day: the calendar jumps forward to it, with these words on a black screen. */
+  day?: number; season?: Text[];
+  /** Weather held for the whole mission. */
+  weather?: string;
+  /** Where Raju goes to begin it, and what the prompt there says. */
+  begin?: { at: readonly [number, number]; label: Text; hint: Text };
   steps?: Step<C>[];
   setup?: (c: C, atStep: number) => void | Promise<void>;
   finish?: (c: C) => void | Promise<void>;

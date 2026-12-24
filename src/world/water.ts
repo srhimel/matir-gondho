@@ -5,6 +5,13 @@ import { noiseTexture } from '../assets/textures.ts';
 import type { Ground } from './ground.ts';
 import { CROPS, FIELD, WATER_Y, riverX } from './map.ts';
 
+let shared: THREE.ShaderMaterial | null = null;
+/** Rainwater lying on the ground: a strip along a path, sampled a little above the terrain. */
+export function flood(path: readonly (readonly [number, number])[], half: number | ((i: number) => number), y: (x: number, z: number) => number, depth = 0.3, flow = 0) {
+  const pos: number[] = [], dep: number[] = [], idx: number[] = [], n = path.length; for (let i = 0; i < n; i++) { const a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, h = typeof half === 'number' ? half : half(i); for (let k = -2; k <= 2; k++) { const X = path[i][0] + (nx * h * k) / 2, Z = path[i][1] + (nz * h * k) / 2; pos.push(X, y(X, Z), Z); dep.push(depth * (1 - (Math.abs(k) / 2) ** 2) + 0.01, flow); } if (i) for (let k = 0; k < 4; k++) { const q = (i - 1) * 5 + k; idx.push(q, q + 1, q + 5, q + 1, q + 6, q + 5); } }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 2)); geo.setIndex(idx); const m = shared!.clone(); m.uniforms = shared!.uniforms; m.side = THREE.DoubleSide; const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 2; return mesh;
+}
+
 export function makeWater(g: Ground) {
   const pos: number[] = [], dep: number[] = [], idx: number[] = [];
   const quad = (x: number, z: number, w: number, d: number, y: number, depth: (x: number, z: number) => number, flow: number) => { const b = pos.length / 3; for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X = x + i * w, Z = z + j * d; pos.push(X, y, Z); dep.push(depth(X, Z), flow); } idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); };
@@ -47,5 +54,5 @@ export function makeWater(g: Ground) {
         #include <fog_fragment>
       }`,
   });
-  const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 2; return mesh;
+  shared = m; const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 2; return mesh;
 }

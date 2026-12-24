@@ -47,7 +47,7 @@ function leaf(c: Ctx, len: number, w: number, shade: number, vein = true) {
   if (vein) { c.strokeStyle = grey(Math.min(255, shade * 1.12), 0.8); c.lineWidth = Math.max(1, w * 0.1); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -len * 0.92); c.stroke(); }
 }
 
-const PAINT: Record<string, [number, Painter]> = {
+const PAINT = {
   plain: [256, (c, s, r) => {
     c.fillStyle = grey(246); c.fillRect(0, 0, s, s);
     strokes(c, s, r, 260, { len: 70, w: 12, lo: 226, hi: 255, a: 0.35, spread: 1.4 });
@@ -252,8 +252,8 @@ const PAINT: Record<string, [number, Painter]> = {
     c.fillStyle = '#7d5c45'; c.fillRect(0, 0, s, s);
     for (let i = 0; i < 1500; i++) { const x = r() * s, y = r() * s, R = r.range(3, 12); wrap(c, s, x, y, 14, () => { c.fillStyle = 'rgba(48,30,20,.4)'; c.beginPath(); c.ellipse(1.5, 2.5, R, R * 0.66, 0, 0, TAU); c.fill(); c.fillStyle = r.pick(['#8d6950', '#9b795c', '#70523d', '#836049']); c.beginPath(); c.ellipse(0, 0, R, R * 0.62, r() * 3, 0, TAU); c.fill(); }); }
   }],
-};
-export type TexName = keyof typeof PAINT | string;
+} satisfies Record<string, [number, Painter]>;
+export type TexName = keyof typeof PAINT;
 
 const CUTOUT = new Set(['leaves', 'roundleaves', 'bambooleaf', 'blossom', 'frond', 'bananaleaf', 'fan', 'grass', 'paddy']);
 const cache = new Map<string, THREE.Texture>();

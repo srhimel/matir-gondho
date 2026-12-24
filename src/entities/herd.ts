@@ -28,6 +28,8 @@ export class Herd {
   }
   toShed() { for (const c of this.cows) { c.state = 'shed'; c.stake = -1; c.rope.hide(); Object.assign(c, { greed: 0, walked: 0, eaten: 0, stuck: 0, calm: 0, taste: c.id === 'lali' ? 1 : 0.72 }); c.body.path = []; c.body.ghost = true; c.body.gait.idle = 'idle'; c.body.place(c.stall[0], c.stall[1], Math.PI); } this.calf.leader = null; this.calf.home = [-54, 18.6]; this.calf.place(-54, 18.6); this.trail = []; this.handler = null; this.v.setGate(false, true); }
   toField() { this.cows.forEach((c, i) => { c.stake = i; c.state = 'grazing'; c.body.ghost = false; c.body.path = []; c.body.place(STAKES[i][0] + 1.2, STAKES[i][1] - 1.1, 2.4 + i); }); this.calf.leader = null; this.calf.home = [1, -39]; this.calf.place(1, -38.5); this.handler = null; this.v.setGate(true, true); }
+  /** Put them where they belong at this hour. */
+  home(hour: number) { this.routine && hour >= DAY[0] && hour < DAY[1] ? this.toField() : this.toShed(); }
   attach(c: Cow, handler: Actor) { this.handler = handler; c.state = 'waiting'; c.body.ghost = true; if (!this.trail.length) this.trail.push([handler.pos.x, handler.pos.z]); }
   get held() { return this.cows.filter((c) => c.state === 'led' || c.state === 'refuse' || c.state === 'waiting'); }
   setOff() { this.trail = [[-56, 13], [-56, 15.4]]; const h = this.handler!; if (Math.hypot(h.pos.x + 56, h.pos.z - 15.4) > 0.5) this.trail.push([h.pos.x, h.pos.z]); for (const c of this.cows) if (c.state === 'waiting') c.state = 'led'; }

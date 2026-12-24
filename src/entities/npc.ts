@@ -15,12 +15,17 @@ export class Npc extends Actor {
   who: Person; spot: Spot; line = 0; busy = false; /** Set by a mission to take the villager over. */ hired = false;
   private wait = 0; private prop: THREE.Object3D | null = null; private propId = ''; private r: ReturnType<typeof rng>; settled = false;
   constructor(who: Person, v: Village, hour: number) { super(makeCast(who.id), v); this.who = who; this.spot = this.at(hour); this.r = rng(who.id.length * 97 + who.id.charCodeAt(0)); this.gait.stride = this.puppet.height > 1.45 ? 1.6 : 1.45; this.settle(true); }
-  private at(h: number) { let s = this.who.spots[this.who.spots.length - 1]; for (const q of this.who.spots) if (h >= q.h) s = q; return s; }
+  /** Set by the game each frame. */
+  static raining = false;
+  private at(h: number) { if (Npc.raining && this.who.shelter) return this.who.shelter; let s = this.who.spots[this.who.spots.length - 1]; for (const q of this.who.spots) if (h >= q.h) s = q; return s; }
   private settle(jump = false) { const s = this.spot; if (jump) this.place(s.x, s.z, s.yaw); this.goalYaw = s.yaw; this.settled = true; this.lift = s.seat ?? 0; this.setProp(s.prop ?? ''); this.gait.idle = s.pose ?? 'idle'; }
   /** Give the villager back to their timetable: they walk to where they should be. */
   goHome(pace = 1.5) { this.hired = false; this.settled = false; this.gait.idle = 'idle'; this.puppet.face('calm'); this.goTo(this.spot.x, this.spot.z, pace, () => this.settle()); }
   private setProp(id: string) { if (id === this.propId) return; this.prop?.removeFromParent(); this.prop = null; this.propId = id; if (!id) return; const o = asset(id).make().root; if (id === 'rod') this.puppet.hold(o, 'handR', [0, -0.05, 0.05], [1.15, 0, 0]); else { o.position.set(0.95, 0, 0.1); this.root.add(o); } this.prop = o; }
+  /** A mission borrows this villager: empty hands, standing, going nowhere. */
+  take(x?: number, z?: number, yaw?: number, pose = 'idle') { this.hired = true; this.path = []; this.lift = 0; this.speed = 0; this.gait.walk = 'walk'; this.gait.run = 'run'; this.gait.idle = pose; this.setProp(''); this.puppet.look = undefined; if (x !== undefined && z !== undefined) this.place(x, z, yaw ?? this.yaw); return this; }
   tick(dt: number, hour: number, player: THREE.Vector3, near: boolean) {
+    if (this.hired && this.propId) this.setProp('');
     if (!this.hired) {
       const s = this.at(hour); if (s !== this.spot && !this.busy) { this.spot = s; this.settled = false; this.lift = 0; this.gait.idle = 'idle'; if (s.prop !== this.propId) this.setProp(''); if (!near || this.who.still) this.settle(true); else this.goTo(s.x, s.z, 1.7, () => this.settle()); }
       if (this.settled && s.roam && !this.busy && !this.moving && near && (this.wait -= dt) < 0) { this.wait = 3 + this.r() * 6; const a = this.r() * 6.28, d = this.r() * s.roam, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (this.v.nav.walkable(x, z)) this.goTo(x, z, this.puppet.height < 1.3 && this.r() < 0.4 ? 3.6 : 1.2); }
@@ -32,15 +37,22 @@ export class Npc extends Actor {
 
 /** Father, two oxen and the plough working down the rows: the morning view from the road. */
 export class PloughTeam {
+  /** A mission has the reins: it sets x, z, yaw and calls pose() itself. */
+  driven = false; /** Oxen standing loose before they are yoked: [x, z, yaw]. */ loose: ([number, number, number] | null)[] = [null, null];
   group = new THREE.Group(); oxen: Puppet[]; active = false; private s = 0; private dir = 1; private row = 0; private v: Village; private plough: THREE.Group; private yoke: THREE.Group; x = 0; z = 0; yaw = Math.PI / 2;
+  /** Where the share cuts the earth. */
+  tip: readonly [number, number] = [0, 0];
   constructor(v: Village) { this.v = v; this.oxen = [ox(false), ox(true)]; this.plough = P.plough().build(); this.yoke = P.yoke().build(); this.group.add(...this.oxen.map((o) => o.group), this.plough, this.yoke); this.x = PLOUGH_PLOT.x0 + 3; }
   tick(dt: number, father: Npc | undefined, on: boolean) {
+    if (this.driven) return;
     const p = PLOUGH_PLOT, x0 = p.x0 + 3.2, x1 = p.x1 - 3.2, len = x1 - x0, moving = on; if (moving) { this.s += dt * 0.62; if (this.s > len) { this.s = 0; this.dir *= -1; this.row = (this.row + 1) % 8; } }
-    const tz = p.z0 + 2.4 + this.row, tx = this.dir > 0 ? x0 + this.s : x1 - this.s; this.z = damp(this.z || tz, tz, 1.4, dt); this.x = damp(this.x, tx, 3, dt); const gy = this.dir > 0 ? Math.PI / 2 : -Math.PI / 2; this.yaw += wrapAngle(gy - this.yaw) * (1 - Math.exp(-2.4 * dt));
+    const tz = p.z0 + 2.4 + this.row, tx = this.dir > 0 ? x0 + this.s : x1 - this.s; this.z = damp(this.z || tz, tz, 1.4, dt); this.x = damp(this.x, tx, 3, dt); const gy = this.dir > 0 ? Math.PI / 2 : -Math.PI / 2; this.yaw += wrapAngle(gy - this.yaw) * (1 - Math.exp(-2.4 * dt)); this.pose(dt, moving, father && on && !father.hired && father.spot.pose === 'plough' ? father : undefined); if (father && !(on && !father.hired && father.spot.pose === 'plough')) { father.gait.walk = 'walk'; father.gait.stride = 1.6; }
+  }
+  pose(dt: number, moving: boolean, father?: Npc) {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw), at = (f: number, r: number) => [this.x + s * f + c * r, this.z + c * f - s * r] as const;
-    this.oxen.forEach((o, i) => { const [x, z] = at(1.15, i ? 0.52 : -0.52); o.group.position.set(x, this.v.y(x, z), z); o.group.rotation.y = this.yaw; o.speed = 0.62; o.play(moving ? 'walk' : 'idle'); o.update(dt); });
+    this.oxen.forEach((o, i) => { const L = this.loose[i], [x, z] = L ?? at(1.15, i ? 0.52 : -0.52); o.group.position.set(x, this.v.y(x, z), z); o.group.rotation.y = L ? L[2] : this.yaw; o.speed = 0.62; o.play(L ? 'graze' : moving ? 'walk' : 'idle'); o.update(dt); });
     let [x, z] = at(-1.35, 0); this.plough.position.set(x, this.v.y(x, z) + 0.04, z); this.plough.rotation.y = this.yaw; [x, z] = at(1.55, 0); this.yoke.position.set(x, this.v.y(x, z) + 1.42, z); this.yoke.rotation.y = this.yaw;
-    if (father && on && !father.hired && father.spot.pose === 'plough') { [x, z] = at(-2.15, 0); father.place(x, z, this.yaw); father.speed = 0.7; father.gait.walk = 'plough'; father.gait.stride = 1; } else if (father) { father.gait.walk = 'walk'; father.gait.stride = 1.6; }
+    this.tip = at(-1.35, 0); if (father) { [x, z] = at(-2.15, 0); father.place(x, z, this.yaw); father.speed = moving ? 0.7 : 0; father.gait.walk = 'plough'; father.gait.stride = 1; }
   }
 }
 
@@ -87,11 +99,13 @@ export class Birds {
 export class Ball {
   mesh = P.football().build(); pos: THREE.Vector3; vel = new THREE.Vector3(); private v: Village; onKick?: (power: number) => void; onSplash?: () => void; home: [number, number];
   constructor(v: Village, x: number, z: number) { this.v = v; const m = this.mesh.children[0] as THREE.Mesh; m.geometry.translate(0, -0.15, 0); m.position.y = 0.15; this.home = [x, z]; this.pos = new THREE.Vector3(x, v.y(x, z), z); }
+  /** Raju's feet move the ball; off during a match, which has its own rules. */
+  feet = true;
   private ax = new THREE.Vector3(); private q = new THREE.Quaternion();
   reset() { this.pos.set(this.home[0], this.v.y(...this.home), this.home[1]); this.vel.set(0, 0, 0); }
   kick(dx: number, dz: number, p: number, up = 0.3) { this.vel.set(dx * p, p * up, dz * p); this.onKick?.(p); }
   tick(dt: number, player: Actor) {
-    const dx = this.pos.x - player.pos.x, dz = this.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (d < 0.5 && this.pos.y < player.pos.y + 0.7) { const s = Math.max(1.4, player.speed); if (this.vel.x * dx + this.vel.z * dz < s * d) { const f = 0.55, X = (dx / (d || 1)) * (1 - f) + Math.sin(player.yaw) * f, Z = (dz / (d || 1)) * (1 - f) + Math.cos(player.yaw) * f; this.kick(X, Z, s * (player.speed > 3.4 ? 1.95 : 1.4), player.speed > 3.4 ? 0.3 : 0.05); } }
+    const dx = this.pos.x - player.pos.x, dz = this.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (this.feet && d < 0.5 && this.pos.y < player.pos.y + 0.7) { const s = Math.max(1.4, player.speed); if (this.vel.x * dx + this.vel.z * dz < s * d) { const f = 0.55, X = (dx / (d || 1)) * (1 - f) + Math.sin(player.yaw) * f, Z = (dz / (d || 1)) * (1 - f) + Math.cos(player.yaw) * f; this.kick(X, Z, s * (player.speed > 3.4 ? 1.95 : 1.4), player.speed > 3.4 ? 0.3 : 0.05); } }
     if (this.vel.lengthSq() < 0.0004) return; const g = this.v.y(this.pos.x, this.pos.z), wet = WATER_Y > g; this.vel.y -= 9.8 * dt; this.pos.addScaledVector(this.vel, dt);
     const t = { x: this.pos.x, z: this.pos.z }; if (this.pos.y < g + 2.2 && this.v.solid.resolve(t, 0.16)) { const nx = t.x - this.pos.x, nz = t.z - this.pos.z, l = Math.hypot(nx, nz) || 1, dot = (this.vel.x * nx + this.vel.z * nz) / l; if (dot < 0) { this.vel.x -= (1.6 * dot * nx) / l; this.vel.z -= (1.6 * dot * nz) / l; } this.pos.x = t.x; this.pos.z = t.z; }
     const fl = Math.max(this.v.y(this.pos.x, this.pos.z), WATER_Y - 0.1); if (this.pos.y < fl) { this.pos.y = fl; if (wet && this.vel.y < -1.5) this.onSplash?.(); this.vel.y = Math.abs(this.vel.y) > 0.8 && !wet ? -this.vel.y * 0.52 : 0; const k = Math.exp(-(wet ? 3 : 1.05) * dt * 1.4); this.vel.x *= k; this.vel.z *= k; if (Math.hypot(this.vel.x, this.vel.z) < 0.06 && Math.abs(this.vel.y) < 0.1) this.vel.set(0, 0, 0); }

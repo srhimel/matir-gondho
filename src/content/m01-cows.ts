@@ -19,12 +19,15 @@ const over = (c: Cow) => () => [c.body.pos.x + Math.sin(c.body.yaw) * 0.7, c.bod
 
 // ------------------------------------------------------------------ opening
 async function morning(g: Game) {
-  const raju = g.player, ma = g.npc('mother'), room = g.village.room; g.hold(); g.canSkip = true; g.skipping = false; g.ui.skip(() => { g.skipping = true; }); g.hour = 5.75; g.atmo.set('clear', true); g.sound.tune(); ma.hired = true; raju.root.visible = false;
-  // the village wakes: mist over the fields, the pond, kitchen smoke, then a window
-  g.rig.film([{ from: [-7, 3.2, -13.5], to: [-17, 3, -17], look: [-36, 0.6, -33], look2: [-44, 0.8, -36], sec: 6.5 }], false); await g.ui.fade(false); g.sound.rooster(0.1, -0.5); await g.pause(5.6);
-  await g.shot({ from: [8.5, 0.5, 42.5], to: [5.5, 0.7, 43.2], look: [-9, 0.8, 32], look2: [-11, 1.2, 28], sec: 5.4 });
-  await g.shot({ from: [-19.5, 1.7, 14.5], to: [-20.6, 2, 13.4], look: [-26, 1.5, 7.6], look2: [-26.2, 2.2, 7.4], sec: 5 });
-  await g.shot({ from: [-34.4, 2.2, 19], to: [-35.6, 1.62, 10.7], look: [-36.2, 1.8, 9], look2: [-35.64, 1.55, 9], sec: 5.6 });
+  const raju = g.player, ma = g.npc('mother'), room = g.village.room; g.hold(); g.canSkip = true; g.skipping = false; g.ui.skip(() => { g.skipping = true; g.sound.silence(); g.ui.caption(null); }); g.hour = 4.75; g.atmo.set('clear', true); ma.hired = true; raju.root.visible = false;
+  // Before sunrise: the azaan from far off, over the misty fields, the pond and the sleeping yard. Nothing speaks or plays over it.
+  const dawn = (dt: number) => { if (g.hour < 5.62) g.hour += dt * 0.0245; }; g.hooks.add(dawn);
+  g.rig.film([{ from: [-7, 3.2, -13.5], to: [-17, 3, -17], look: [-36, 0.6, -33], look2: [-44, 0.8, -36], sec: 10 }], false); await Promise.race([g.sound.azaan(0.5), new Promise((r) => setTimeout(r, 2500))]); g.ui.caption({ bn: 'দূরে ফজরের আজান হচ্ছে...', en: 'Far away, the dawn call to prayer...' }); await g.ui.fade(false); await g.pause(5); g.ui.caption(null); await g.pause(3.4);
+  await g.shot({ from: [8.5, 0.5, 42.5], to: [5.5, 0.7, 43.2], look: [-9, 0.8, 32], look2: [-11, 1.2, 28], sec: 8.4 });
+  await g.shot({ from: [-24.6, 1.5, 18.2], to: [-26.4, 1.7, 17.2], look: [-38, 2.7, 11.2], look2: [-39.4, 2.6, 11.4], sec: 8.6 });
+  // the sun comes up, and the grown-up Raju begins to remember
+  g.hooks.delete(dawn); if (!g.skipping) { await g.ui.fade(true); g.hour = 5.8; g.rig.film([{ from: [24, 5.4, 26], to: [10, 4.6, 24], look: [-20, 1, 4], look2: [-26, 1, 2], sec: 9.2 }], false); await g.ui.fade(false); if (!g.skipping) { g.sound.tune(); g.sound.rooster(0.1, -0.5); const told = g.narrate('open'); await g.pause(7.4); if (!g.skipping) g.rig.film([{ from: [-19.5, 1.7, 14.5], to: [-20.6, 2, 13.4], look: [-26, 1.5, 7.6], look2: [-26.2, 2.2, 7.4], sec: 5 }], false); await g.pause(4.4); if (!g.skipping) g.rig.film([{ from: [-34.4, 2.2, 19], to: [-35.6, 1.62, 10.7], look: [-36.2, 1.8, 9], look2: [-35.64, 1.55, 9], sec: 5.4 }], false); await told; } }
+  g.hour = 5.8; g.ui.caption(null);
   await g.ui.fade(true);
   // Raju's room
   room.visible = true; raju.root.visible = true; s.quilt = quilt().build(); s.quilt.position.set(R.x - 0.95, 0.72, R.z - 1.1); g.scene.add(s.quilt);
