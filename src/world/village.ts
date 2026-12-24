@@ -2,13 +2,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng } from '../core/util.ts';
-import { matrix, type Model } from '../assets/kit.ts';
+import { matrix, model, type Model } from '../assets/kit.ts';
 import { mat } from '../assets/materials.ts';
 import type { TexName } from '../assets/textures.ts';
 import * as N from '../assets/nature.ts';
 import * as B from '../assets/buildings.ts';
 import * as P from '../assets/props.ts';
 import { makeCart, makeNagordola, makeTubeWell, type Built } from '../assets/registry.ts';
+import { HAT_YARD, MATS, STALLS } from './hat.ts';
+import * as Z from '../assets/bazar.ts';
 import { BOUNDS, GARDEN, PASTURE, WADE, WATER_Y, YARDS, ellipse, inGarden, plotAt, riverX, roadDist, shore, yardAt } from './map.ts';
 import { Ground, type Shade } from './ground.ts';
 import { makeWater } from './water.ts';
@@ -68,7 +70,7 @@ export class Village {
     // tea stall and market
     a(B.teaStall(), 29, -2.6, { col: [3.6, 2.4, 0, -0.5], shade: 3.4 }); a(B.bench(), 27.4, 1.1, { rot: 0.1, col: [1.7, 0.4] }); a(B.bench(), 30.9, 1.3, { rot: -0.15, col: [1.7, 0.4] }); a(P.carromBoard(false), 34, 0.6, { col: 0.55 }); a(P.radio(), 30.2, -2.5, { y: 1.02 }); a(P.jarGlass(), 29.9, -2.35, { y: 1.02 }); this.lamps.push([29, 2, -0.6]);
     const stall = (k: Parameters<typeof B.marketStall>[0], x: number, z: number, rot = 0) => { a(B.marketStall(k, x | 0), x, z, { rot, col: [3.1, 1.6], shade: 2.2 }); }; stall('grocery', 41, 7.5, 0.1); stall('vegetable', 45.6, 7, 0); stall('spice', 54.8, 7, 0); stall('cloth', 59.4, 7.8, -0.15); stall('fish', 63.6, 11, -0.7); stall('pottery', 60.6, 24.8, 2.6); this.lamps.push([45.6, 1.9, 8], [54.8, 1.9, 8]);
-    a(P.mat(), 44, 20.4, { rot: 0.1 }); for (let i = 0; i < 5; i++) a(P.basket(i % 2 ? 'mango' : 'empty'), 43.2 + i * 0.7, 21.3 + (i % 2) * 0.4); a(P.mat(), 54, 23, { rot: -0.1 }); for (let i = 0; i < 6; i++) a(B.waterPot(['#a5502f', '#8e4228'][i % 2]), 53 + (i % 3) * 0.6, 23 + (i > 2 ? 0.5 : 0), { s: 0.8 }); for (let i = 0; i < 5; i++) a(P.planks(), 37.5, 11 + i * 0.05, { y: i * 0.16, rot: 0.3 });
+    a(P.mat(), 44, 20.4, { rot: 0.1 }); for (let i = 0; i < 5; i++) a(P.planks(), 37.5, 11 + i * 0.05, { y: i * 0.16, rot: 0.3 });
     a(P.bicycle(), 38.7, 5.4, { rot: 1.2 }); 
     // school
     a(B.school(), 56, -50, { col: [22, 8, 0, 0.8], shade: 12 }); a(B.flagpole(), 48.5, -40.5, { col: 0.6 }); a(B.bench(2), 60.5, -42.8, { col: [2, 0.4] });
@@ -90,10 +92,17 @@ export class Village {
       ['banana', -46.8, 17.6, 1], ['banana', -22.6, 11.6, 1], ['banana', -41.6, 1.4, 1], ['banana', -36.4, -10.2, 1], ['banana', -25.4, -9.8, 1], ['banana', -11.6, 4, 1], ['banana', 0.4, 4.4, 1], ['banana', 33.4, 37.8, 1], ['banana', 24, 34, 1], ['banana', 39, -9, 1], ['banana', 28.6, -12.6, 1], ['banana', -60.6, 9, 1], ['banana', 26.4, -5.8, 1],
       ['bamboo', -76, 8, 1], ['bamboo', -80, 13, 1], ['bamboo', -73, 14.6, 1], ['bamboo', 28, -20, 1], ['bamboo', 32, -21, 0.9], ['bamboo', -18, 54, 1], ['bamboo', -24, 57, 1], ['bamboo', -13, 58.4, 1], ['bamboo', 44, -8, 0.9], ['bamboo', -45.6, 31, 1], ['bamboo', 59, 36, 1], ['bamboo', 63, 39, 1], ['bamboo', 7, -13, 0.9]] as [keyof typeof T, number, number, number][]).forEach((t) => tree(...t));
     // wild growth
-    const wild = this.items.length;
-    for (let i = 0; i < 620; i++) { const x = r.range(-90, 72), z = r.range(-68, 68); if (plotAt(x, z) || inGarden(x, z, 1) || yardAt(x, z) > 0.1 || ellipse(PASTURE, x, z) < 1.02 || (x > 26 && x < 54 && z > 45 && z < 62) || (x > -65 && x < -47 && z > 14 && z < 29)) continue; const q = r(); if (i < 420) { if (this.free(x, z, 0.6)) tree('bush', x, z, r.range(0.7, 1.15)); } else if (this.free(x, z, 3.4) && roadDist(x, z) > 1.6) tree(q < 0.3 ? 'mango' : q < 0.5 ? 'jack' : q < 0.66 ? 'coco' : q < 0.76 ? 'banana' : q < 0.86 ? 'bamboo' : q < 0.93 ? 'tal' : 'shimul', x, z); }
+    const wild = this.items.length, OLD = YARDS.slice(0, -1);
+    for (let i = 0; i < 620; i++) { const x = r.range(-90, 72), z = r.range(-68, 68); if (plotAt(x, z) || inGarden(x, z, 1) || yardAt(x, z, OLD) > 0.1 || ellipse(PASTURE, x, z) < 1.02 || (x > 26 && x < 54 && z > 45 && z < 62) || (x > -65 && x < -47 && z > 14 && z < 29)) continue; const q = r(); if (i < 420) { if (this.free(x, z, 0.6)) tree('bush', x, z, r.range(0.7, 1.15)); } else if (this.free(x, z, 3.4) && roadDist(x, z) > 1.6) tree(q < 0.3 ? 'mango' : q < 0.5 ? 'jack' : q < 0.66 ? 'coco' : q < 0.76 ? 'banana' : q < 0.86 ? 'bamboo' : q < 0.93 ? 'tal' : 'shimul', x, z); }
     // keep the schoolyard's view clear (done afterwards, so the rest of the village grows as before)
-    this.items = this.items.filter((q, i) => { if (i < wild || !(q.x > 43 && q.x < 71 && q.z > -42 && q.z < -26.5)) return true; const c = this.solid.circles.find((k) => k.x === q.x && k.z === q.z); if (c) this.solid.remove(c); this.shades = this.shades.filter((k) => k.x !== q.x || k.z !== q.z); return false; });
+    const clear = (from: number, bad: (x: number, z: number) => boolean) => { this.items = this.items.filter((q, i) => { if (i < from || !bad(q.x, q.z)) return true; const c = this.solid.circles.find((k) => k.x === q.x && k.z === q.z); if (c) this.solid.remove(c); this.shades = this.shades.filter((k) => k.x !== q.x || k.z !== q.z); this.keep = this.keep.filter((k) => k.x !== q.x || k.z !== q.z); return false; }); };
+    clear(wild, (x, z) => (x > 43 && x < 71 && z > -42 && z < -26.5) || ellipse(HAT_YARD, x, z) < 1.12 || (x > 34 && x < 66 && z > 0 && z < 24));
+    // the হাট spreads south of the road: more stalls, and sellers on the ground
+    for (const s of STALLS) { a(Z.hatStall(s.kind), s.x, s.z, { rot: s.rot, col: s.kind === 'paan' ? [2.5, 1.7, 0, 0.1] : [3.1, 1.9, 0, 0.1], shade: 2.2 }); } for (const s of STALLS.slice(0, 4)) this.lamps.push([s.x, 1.9, s.z + 1]);
+    for (const s of MATS) { a(Z.hatMat(s.kind), s.x, s.z, { rot: s.rot, col: s.kind === 'barber' ? [0.6, 0.5, 0.8, 0] : [2.1, 1.1, 0, 0.2], shade: 1.4 }); }
+    a(Z.cycleVan(), 36.8, 21.6, { rot: 0.9, col: [1.5, 2.6] }); for (let i = 0; i < 4; i++) a(P.basket(i % 2 ? 'empty' : 'fish'), 65.2 + (i % 2) * 0.5, 13 + i * 0.35);
+    const string = (x0: number, z0: number, x1: number, z1: number, y = 3) => { const L = Math.hypot(x1 - x0, z1 - z0); for (const [x, z] of [[x0, z0], [x1, z1]]) a(model((m) => m.pole([0, 0, 0], [0, y + 0.1, 0], 0.045, { t: 'ringbark', c: '#c2a45f' })), x, z, { col: 0.1 }); a(Z.bunting(L), x0, z0, { rot: -Math.atan2(z1 - z0, x1 - x0), y }); };
+    string(47.6, 7.4, 52.6, 7.4, 3.1); string(44.6, 23.4, 51.2, 24, 3.1); string(45, 34.8, 49.6, 34.6, 3.1);
     // the green wall beyond the village: neighbours' groves fading into haze
     for (let i = 0; i < 340; i++) { const side = r(), x = side < 0.42 ? r.range(-136, 70) : side < 0.72 ? r.range(-136, BOUNDS.x0 - 1) : side < 0.85 ? r.range(-130, 70) : r.range(102, 134), z = side < 0.42 ? r.range(-116, BOUNDS.z0 - 1.5) : side < 0.72 ? r.range(-116, 108) : side < 0.85 ? r.range(BOUNDS.z1 + 1.5, 100) : r.range(-110, 100); if (shore(x, z) < 1 || !this.free(x, z, 1.7) || roadDist(x, z) < 1.4) continue; const q = r(); tree(q < 0.36 ? 'mango' : q < 0.52 ? 'jack' : q < 0.68 ? 'coco' : q < 0.78 ? 'tal' : q < 0.93 ? 'bamboo' : 'shimul', x, z, r.range(0.95, 1.35)); }
 

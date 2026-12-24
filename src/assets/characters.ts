@@ -1,7 +1,7 @@
 // The people of Shimultoli. One parametric body, many villagers.
 import * as THREE from 'three';
 import { clamp, damp, fbm, noise, rng, smooth, TAU } from '../core/util.ts';
-import { Rig, tube, type Ring, type V3, type Weights } from './kit.ts';
+import { Rig, tube as loft, type Ring, type V3, type Weights } from './kit.ts';
 import { enhance } from './materials.ts';
 import type { TexName } from './textures.ts';
 
@@ -17,8 +17,8 @@ export interface Look {
   feet?: 'sandals' | 'bare'; brow?: number; lashes?: boolean; lips?: string; bindi?: boolean; /** Earrings and a necklace. */ jewels?: boolean; wrinkles?: boolean; ribbon?: string; belly?: number; stick?: boolean;
 }
 
-function faceTexture(o: Look) {
-  const W = 256, el = document.createElement('canvas'); el.width = W * 4; el.height = W * 2; const c = el.getContext('2d')!;
+function faceTexture(o: Look, k = 1) {
+  const W = 256, el = document.createElement('canvas'); el.width = W * 4 * k; el.height = W * 2 * k; const c = el.getContext('2d')!; c.scale(k, k);
   const bc = o.hairColor && o.wrinkles ? '#8f8a84' : '#24150e', lip = o.lips ?? '#8c4a3a', ex = 43, ey = 124, ek = o.h < 1.45 ? 1.32 : 1.12;
   EXPR.forEach((e, i) => {
     c.save(); c.translate((i % 4) * W + W / 2, Math.floor(i / 4) * W); c.beginPath(); c.rect(-W / 2, 0, W, W); c.clip(); c.lineCap = c.lineJoin = 'round';
@@ -106,6 +106,14 @@ export const PEOPLE_POSES: Record<string, PoseFn> = {
   carry: (t, p, s) => { p.speed > 0.05 && PEOPLE_POSES.walk(t, p, s); const a = p.speed > 0.05 ? sin(t * 8.2) : 0; s('armL', -0.95 - a * 0.6, 0, -0.25); s('armR', -0.95 + a * 0.6, 0, 0.25); s('foreL', -0.62); s('foreR', -0.62); s('spine', -0.14); },
   // a full কলসি on the right hip: one arm round it, the body leaning the other way
   kolshi: (t, p, s) => { const w = p.speed > 0.05, f = t * 8.2 * Math.max(0.6, p.speed), a = w ? sin(f) : 0; if (w) PEOPLE_POSES.walk(t, p, s); else PEOPLE_POSES.idle(t, p, s); s('armR', w ? a * 0.6 - 0.1 : -0.12, 0, -0.62); s('foreR', w ? -0.35 : -0.55, 0, 0.62); s('armL', 0, 0, 0.12); s('spine', 0, 0, 0.13 + a * 0.02); s('hips', 0, 0, -0.05 - a * 0.03); s('head', 0, 0, -0.08); },
+  // a full basket on the head, one hand up to steady it
+  load: (t, p, s) => { const w = p.speed > 0.05; if (w) PEOPLE_POSES.walk(t, p, s); else PEOPLE_POSES.idle(t, p, s); s('armR', w ? sin(t * 8.2 * Math.max(0.6, p.speed)) * 0.5 : 0, 0, -2.62); s('foreR', 0, 0, -0.62); s('head', 0.02, w ? 0 : -sin(t * 0.37) * 0.22); },
+  // an umbrella, or a bunch of balloons, held up in front of the shoulder
+  umbrella: (t, p, s) => { if (p.speed > 0.05) PEOPLE_POSES.walk(t, p, s); else PEOPLE_POSES.idle(t, p, s); s('armR', p.speed > 0.05 ? sin(t * 8.2 * Math.max(0.6, p.speed)) * 0.5 - 0.25 : -0.25, 0, 0.08); s('foreR', -1.6); },
+  // দাঁড়িপাল্লা: the hand scales held out while the other hand adds a little more
+  weigh: (t, p, s) => { PEOPLE_POSES.idle(t, p, s); s('armR', -1.45 + sin(t * 1.1) * 0.05, 0, 0.12); s('foreR', -0.35); s('armL', -0.75 - Math.max(0, sin(t * 1.9)) * 0.45, 0, -0.16); s('foreL', -0.7); s('spine', 0.08); s('head', 0.2); },
+  // standing over the goods: a hand turning one of them
+  pick: (t, p, s) => { PEOPLE_POSES.idle(t, p, s); s('spine', 0.26); s('armL', -0.95 + sin(t * 2.1) * 0.14, 0, -0.1); s('foreL', -0.35 + sin(t * 3.3) * 0.12); s('armR', -0.3); s('foreR', -0.5); s('head', 0.16); },
   // stooping at the water's edge to dip it
   dip: (t, p, s) => { PEOPLE_POSES.squat(t, p, s); s('spine', 0.18 + sin(t * 1.6) * 0.05); s('armL', -0.55, 0, -0.2); s('armR', -0.55, 0, 0.2); s('foreL', 0.2); s('foreR', 0.2); },
   // the baul: একতারা held up by the ear, the other hand free to dance
@@ -131,7 +139,9 @@ export const PEOPLE_POSES: Record<string, PoseFn> = {
   fall: (t, p, s) => { s('hips', -0.4, 0, sin(t * 11) * 0.2); s('armL', -2 + sin(t * 14), 0, 0.8); s('armR', -2 - sin(t * 14), 0, -0.8); s('legL', -0.8); s('legR', -0.2); s('shinL', 0.8); s('shinR', 0.4); p.liftGoal = 0.02; },
 };
 
-export function person(o: Look): Puppet {
+/** `lite` people are for crowds: the same shapes with far fewer facets and a smaller face picture. */
+export function person(o: Look, lite = false): Puppet {
+  const Q = lite ? 0.58 : 1, few = (n: number, min: number) => Math.max(min, Math.ceil(n * Q)), tube: typeof loft = (r, seg = 8, ref) => loft(r, lite ? few(seg, 5) : seg, ref), ball = (r: number, a: number, h: number) => new THREE.SphereGeometry(r, few(a, 6), few(h, 4));
   const R = o.head ?? 0.165, H = o.h, B = o.build ?? 1, body = H - R * 2.02, legL = body * 0.525, tor = body - legL;
   const hip = legL, sh = hip + tor * 0.84, nk = hip + tor * 0.97, hc = nk + R * 0.94, sw = body * 0.14 * B, hw = body * 0.075 * B, up = tor * 0.5, fo = tor * 0.46, lr = body * 0.052 * B, belly = o.belly ?? 0;
   const skin = o.skin ?? '#a86e48', dark = new THREE.Color(skin).multiplyScalar(0.8), hairC = o.hairColor ?? '#1d130f', rig = new Rig();
@@ -159,20 +169,20 @@ export function person(o: Look): Puppet {
   // ---- skin
   rig.add(torso(0.97, 0, 9), torsoW, { c: dark, c2: skin }); rig.add(tube([[0, sh, 0, R * 0.34, R * 0.34], [0, hc - R * 0.6, 0.005, R * 0.33, R * 0.33]], 10), 'head', { c: dark, ao: 0 });
   for (const n of ['L', 'R'] as const) {
-    const s = n === 'L' ? 1 : -1; let [g, w] = limb(n, 'arm', -0.02, 1, 1, 1); rig.add(g, w, { c: dark, c2: skin, ao: 0 }); rig.add(new THREE.SphereGeometry(lr * 0.9, 10, 8), 'arm' + n, { p: [s * sw * 0.9, sh - lr * 0.03, 0], c: skin, ao: 0 });
-    const hx = s * (sw * 0.94 + (up + fo) * oa), hy = sh - up - fo; rig.add(new THREE.SphereGeometry(lr * 0.82, 10, 8), 'hand' + n, { p: [hx, hy - lr * 0.6, 0.004], s: [0.72, 1.25, 1], c: skin, ao: 0 }); rig.add(new THREE.SphereGeometry(lr * 0.34, 7, 6), 'hand' + n, { p: [hx - s * lr * 0.2, hy - lr * 0.35, lr * 0.75], s: [0.9, 1.5, 0.9], r: [-0.5, 0, 0], c: skin, ao: 0 });
+    const s = n === 'L' ? 1 : -1; let [g, w] = limb(n, 'arm', -0.02, 1, 1, 1); rig.add(g, w, { c: dark, c2: skin, ao: 0 }); rig.add(ball(lr * 0.9, 10, 8), 'arm' + n, { p: [s * sw * 0.9, sh - lr * 0.03, 0], c: skin, ao: 0 });
+    const hx = s * (sw * 0.94 + (up + fo) * oa), hy = sh - up - fo; rig.add(ball(lr * 0.82, 10, 8), 'hand' + n, { p: [hx, hy - lr * 0.6, 0.004], s: [0.72, 1.25, 1], c: skin, ao: 0 }); rig.add(ball(lr * 0.34, 7, 6), 'hand' + n, { p: [hx - s * lr * 0.2, hy - lr * 0.35, lr * 0.75], s: [0.9, 1.5, 0.9], r: [-0.5, 0, 0], c: skin, ao: 0 });
     [g, w] = limb(n, 'leg', o.bottom === 'lungi' || o.bottom === 'sari' ? 0.6 : 0, 1, 1, 1); rig.add(g, w, { c: dark, c2: skin, ao: 0 });
-    rig.add(new THREE.SphereGeometry(lr, 12, 8), 'foot' + n, { p: [s * hw, legL * 0.055, lr * 0.75], s: [0.82, 0.55, 1.75], c: dark, c2: skin, ao: 0 });
-    if (o.feet !== 'bare') { rig.add(new THREE.SphereGeometry(lr, 12, 6), 'foot' + n, { p: [s * hw, 0.014, lr * 0.75], s: [0.95, 0.24, 1.9], c: '#3a5a78', ao: 0 }); for (const q of [-1, 1]) rig.add(tube([[s * hw, legL * 0.055 + lr * 0.5, lr * 1.6, 0.006, 0.006], [s * hw + q * lr * 0.8, legL * 0.04, lr * 0.7, 0.007, 0.007]], 5), 'foot' + n, { c: '#29425a', ao: 0 }); }
+    rig.add(ball(lr, 12, 8), 'foot' + n, { p: [s * hw, legL * 0.055, lr * 0.75], s: [0.82, 0.55, 1.75], c: dark, c2: skin, ao: 0 });
+    if (o.feet !== 'bare') { rig.add(ball(lr, 12, 6), 'foot' + n, { p: [s * hw, 0.014, lr * 0.75], s: [0.95, 0.24, 1.9], c: '#3a5a78', ao: 0 }); for (const q of [-1, 1]) rig.add(tube([[s * hw, legL * 0.055 + lr * 0.5, lr * 1.6, 0.006, 0.006], [s * hw + q * lr * 0.8, legL * 0.04, lr * 0.7, 0.007, 0.007]], 5), 'foot' + n, { c: '#29425a', ao: 0 }); }
   }
   // ---- head
   const shape = (v: THREE.Vector3) => { const j = Math.max(0, -v.y); v.x *= 1 - j * j * 0.34; v.z *= 1 - j * j * 0.12 + (v.z < 0 ? 0.03 : 0); v.y *= v.y < 0 ? 1.06 : 1.02; v.x *= 1 + 0.05 * (1 - v.y * v.y); };
-  const headGeo = (r: number, fn?: (d: THREE.Vector3) => number, args: number[] = [26, 20]) => { const g = new THREE.SphereGeometry(1, ...(args as [number, number])), p = g.attributes.position, v = new THREE.Vector3(), d = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { d.fromBufferAttribute(p, i); v.copy(d); shape(v); v.multiplyScalar(r * (fn ? fn(d) : 1)); p.setXYZ(i, v.x, v.y + hc, v.z); } g.computeVertexNormals(); const N = g.attributes.normal, w = (args[0] as number) + 1; if (args.length === 2) for (let i = 0; i < p.count; i += w) { const e = i + w - 1; v.set(N.getX(i) + N.getX(e), N.getY(i) + N.getY(e), N.getZ(i) + N.getZ(e)).normalize(); N.setXYZ(i, v.x, v.y, v.z); N.setXYZ(e, v.x, v.y, v.z); } return g; };
+  const headGeo = (r: number, fn?: (d: THREE.Vector3) => number, args: number[] = [26, 20]) => { const g = new THREE.SphereGeometry(1, few(args[0], 12), few(args[1], 9), ...(args.slice(2) as [number, number, number, number])), p = g.attributes.position, v = new THREE.Vector3(), d = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { d.fromBufferAttribute(p, i); v.copy(d); shape(v); v.multiplyScalar(r * (fn ? fn(d) : 1)); p.setXYZ(i, v.x, v.y + hc, v.z); } g.computeVertexNormals(); const N = g.attributes.normal, w = (args[0] as number) + 1; if (args.length === 2) for (let i = 0; i < p.count; i += w) { const e = i + w - 1; v.set(N.getX(i) + N.getX(e), N.getY(i) + N.getY(e), N.getZ(i) + N.getZ(e)).normalize(); N.setXYZ(i, v.x, v.y, v.z); N.setXYZ(e, v.x, v.y, v.z); } return g; };
   rig.add(headGeo(R), 'head', { c: dark, c2: skin, ao: 0.06 });
-  for (const s of [-1, 1]) { rig.add(new THREE.SphereGeometry(R * 0.2, 9, 7), 'head', { p: [s * R * 1.0, hc - R * 0.06, -R * 0.04], s: [0.45, 1.15, 0.8], r: [0, 0, s * -0.15], c: skin, ao: 0.1 }); }
-  rig.add(new THREE.SphereGeometry(R * 0.115, 9, 7), 'head', { p: [0, hc - R * 0.2, R * 0.99], s: [1.05, 0.95, 0.9], c: new THREE.Color(skin).lerp(new THREE.Color('#e0906a'), 0.18), ao: 0 });
+  for (const s of [-1, 1]) { rig.add(ball(R * 0.2, 9, 7), 'head', { p: [s * R * 1.0, hc - R * 0.06, -R * 0.04], s: [0.45, 1.15, 0.8], r: [0, 0, s * -0.15], c: skin, ao: 0.1 }); }
+  rig.add(ball(R * 0.115, 9, 7), 'head', { p: [0, hc - R * 0.2, R * 0.99], s: [1.05, 0.95, 0.9], c: new THREE.Color(skin).lerp(new THREE.Color('#e0906a'), 0.18), ao: 0 });
 
-  const faceMap = faceTexture(o), fm = enhance(new THREE.MeshLambertMaterial({ map: faceMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), { rim: false }) as THREE.MeshLambertMaterial;
+  const faceMap = faceTexture(o, lite ? 0.5 : 1), fm = enhance(new THREE.MeshLambertMaterial({ map: faceMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), { rim: false }) as THREE.MeshLambertMaterial;
   const setFace = (e: Expr) => { const i = EXPR.indexOf(e); faceMap.offset.set((i % 4) * 0.25, i < 4 ? 0.5 : 0); }; setFace('calm');
   // ---- hair
   const k = rng(Math.round(H * 991) + hairC.length + (o.hair ?? '').length * 7);
@@ -185,8 +195,8 @@ export function person(o: Look): Puppet {
     }, [34, 26]), 'head', { c: hairC, c2: new THREE.Color(hairC).offsetHSL(0, 0, 0.05), t: 'wood', uv: 5, ao: 0.1 });
     if (['short', 'messy', 'side', 'pigtails', 'bun', 'long'].includes(st)) for (let i = 0; i < (st === 'messy' ? 9 : 6); i++) { const x = ((i / (st === 'messy' ? 8 : 5)) * 2 - 1) * 0.62, dr = st === 'side' ? 0.3 : (k() - 0.5) * 0.24, f = st === 'messy' ? k.range(0.18, 0.42) : k.range(0.08, 0.2); const pt = (a: number, xx: number, r: number, w: number): Ring => { const c = Math.sqrt(Math.max(0.02, 1 - a * a - xx * xx * 0.8)); return [xx * R * r, hc + a * R * r, c * R * r, w, w * 0.55]; }; rig.add(tube([pt(0.86, x * 0.55, 1.06, R * 0.17), pt(0.66, x * 0.9, 1.12, R * 0.15), pt(0.56 - f, x + dr * 0.6, 1.08, R * 0.015)], 6, [1, 0, 0]), 'head', { c: hairC, c2: new THREE.Color(hairC).offsetHSL(0, 0, 0.06), ao: 0 }); }
     if (st === 'messy') for (let i = 0; i < 7; i++) { const a = i * 0.9; rig.add(new THREE.ConeGeometry(R * 0.13, R * 0.42, 5), 'head', { p: [Math.cos(a) * R * 0.5, hc + R * 1.03, Math.sin(a) * R * 0.5 - R * 0.1], r: [Math.sin(a) * 0.9 - 0.2, 0, -Math.cos(a) * 0.9], c: hairC, ao: 0 }); }
-    if (st === 'pigtails') for (const s of [-1, 1]) { rig.add(tube([[s * R * 0.95, hc + R * 0.18, -R * 0.35, R * 0.1, R * 0.1], [s * R * 1.32, hc - R * 0.1, -R * 0.35, R * 0.2, R * 0.2], [s * R * 1.36, hc - R * 0.7, -R * 0.28, R * 0.17, R * 0.17], [s * R * 1.28, hc - R * 1.1, -R * 0.2, R * 0.02, R * 0.02]], 8), 'head', { c: hairC, ao: 0 }); for (const q of [-1, 1]) rig.add(new THREE.SphereGeometry(R * 0.17, 8, 6), 'head', { p: [s * R * 1.06, hc + R * 0.16 + q * R * 0.13, -R * 0.33 + q * R * 0.05], s: [0.6, 1.1, 0.5], r: [0, 0, q * 0.5], c: o.ribbon ?? '#d5231f', ao: 0 }); }
-    if (st === 'bun') rig.add(new THREE.SphereGeometry(R * 0.44, 12, 9), 'head', { p: [0, hc - R * 0.2, -R * 1.18], s: [1, 0.95, 0.8], c: hairC, t: 'wood', uv: 5 });
+    if (st === 'pigtails') for (const s of [-1, 1]) { rig.add(tube([[s * R * 0.95, hc + R * 0.18, -R * 0.35, R * 0.1, R * 0.1], [s * R * 1.32, hc - R * 0.1, -R * 0.35, R * 0.2, R * 0.2], [s * R * 1.36, hc - R * 0.7, -R * 0.28, R * 0.17, R * 0.17], [s * R * 1.28, hc - R * 1.1, -R * 0.2, R * 0.02, R * 0.02]], 8), 'head', { c: hairC, ao: 0 }); for (const q of [-1, 1]) rig.add(ball(R * 0.17, 8, 6), 'head', { p: [s * R * 1.06, hc + R * 0.16 + q * R * 0.13, -R * 0.33 + q * R * 0.05], s: [0.6, 1.1, 0.5], r: [0, 0, q * 0.5], c: o.ribbon ?? '#d5231f', ao: 0 }); }
+    if (st === 'bun') rig.add(ball(R * 0.44, 12, 9), 'head', { p: [0, hc - R * 0.2, -R * 1.18], s: [1, 0.95, 0.8], c: hairC, t: 'wood', uv: 5 });
     if (st === 'long') rig.add(tube([[0, hc - R * 0.3, -R * 0.95, R * 0.3, R * 0.2], [0, hc - R * 1.3, -R * 1.02, R * 0.2, R * 0.16], [0, hc - R * 2.4, -R * 0.95, R * 0.13, R * 0.12], [0, hc - R * 2.9, -R * 0.9, R * 0.03, R * 0.03]], 8), 'head', { c: hairC, t: 'wood', uv: 5, ao: 0 });
   }
   if (o.veil) { // anchal drawn over the head (ঘোমটা), hair just showing
@@ -202,7 +212,7 @@ export function person(o: Look): Puppet {
 
   // ---- clothes
   const skirt = (y0: number, y1: number, flare: number, folds: number, k0 = 1.1): THREE.BufferGeometry => {
-    const S = 28, N = 7, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    const S = few(28, 14), N = few(7, 5), pos: number[] = [], uv: number[] = [], idx: number[] = [];
     for (let i = 0; i <= N; i++) { const t = i / N, y = y0 + (y1 - y0) * t; for (let j = 0; j <= S; j++) { const a = (j / S) * TAU, f = 1 + Math.sin(a * folds) * 0.045 * t, rx = sw * 0.84 * k0 * (1 + flare * t) * f, rz = sw * (0.78 + belly * 0.5) * k0 * (1 + flare * 1.15 * t) * f; pos.push(Math.sin(a) * rx, y, Math.cos(a) * rz); uv.push((j / S) * 2.4, 1 - t); } }
     for (let i = 0; i < N; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
@@ -212,16 +222,16 @@ export function person(o: Look): Puppet {
   const bc = o.bottomColor ?? '#4a5a6a', tc = o.topColor ?? '#e6d6b0', tt = o.topTex ?? 'cloth', waist = hip + tor * 0.24;
   switch (o.bottom ?? 'shorts') {
     case 'shorts': case 'pants': { const e = o.bottom === 'pants' ? 0.93 : 0.44; rig.add(torso(1.05, 0, hip + tor * 0.24), torsoW, { t: 'cloth', c: bc, uv: 4, ao: 0 }); for (const n of ['L', 'R'] as const) { const [g, w] = limb(n, 'leg', -0.03, e, 1.28, o.bottom === 'pants' ? 1.45 : 1.5); rig.add(g, w, { t: 'cloth', c: bc, uv: 4, ao: 0.1 }); } break; }
-    case 'lungi': rig.add(skirt(waist, legL * 0.2, 0.2, 5), skirtW, { t: o.bottomTex ?? 'check', c: bc, uv: 3.4, ao: 0.15 }); if (o.top === 'vest' || o.top === 'bare') rig.add(new THREE.SphereGeometry(sw * 0.24, 9, 7), 'hips', { p: [0, waist - 0.01, sw * (0.86 + belly)], s: [1.2, 0.8, 0.6], t: 'check', c: bc, uv: 4 }); break;
+    case 'lungi': rig.add(skirt(waist, legL * 0.2, 0.2, 5), skirtW, { t: o.bottomTex ?? 'check', c: bc, uv: 3.4, ao: 0.15 }); if (o.top === 'vest' || o.top === 'bare') rig.add(ball(sw * 0.24, 9, 7), 'hips', { p: [0, waist - 0.01, sw * (0.86 + belly)], s: [1.2, 0.8, 0.6], t: 'check', c: bc, uv: 4 }); break;
     case 'sari': rig.add(skirt(waist, legL * 0.1, 0.3, 7), skirtW, { t: 'sari', c: bc, uv: 0, ao: 0.12 }); break;
     case 'skirt': rig.add(skirt(waist, legL * 0.5, 0.75, 9), skirtW, { t: o.bottomTex ?? 'cloth', c: bc, uv: 3, ao: 0.1 }); break;
   }
-  const sleeves = (len: number, c: string, t: TexName, k = 1.38) => { for (const n of ['L', 'R'] as const) { const [g, w] = limb(n, 'arm', 0.03, len, k, k * 1.1); rig.add(g, w, { t, c, uv: 4, ao: 0 }); rig.add(new THREE.SphereGeometry(lr * 0.86 * k, 12, 9), 'arm' + n, { p: [(n === 'L' ? 1 : -1) * sw * 0.93, sh - lr * 0.12, 0], s: [1.0, 0.9, 1.0], t, c, uv: 4, ao: 0 }); } };
+  const sleeves = (len: number, c: string, t: TexName, k = 1.38) => { for (const n of ['L', 'R'] as const) { const [g, w] = limb(n, 'arm', 0.03, len, k, k * 1.1); rig.add(g, w, { t, c, uv: 4, ao: 0 }); rig.add(ball(lr * 0.86 * k, 12, 9), 'arm' + n, { p: [(n === 'L' ? 1 : -1) * sw * 0.93, sh - lr * 0.12, 0], s: [1.0, 0.9, 1.0], t, c, uv: 4, ao: 0 }); } };
   switch (o.top ?? 'shirt') {
-    case 'shirt': rig.add(torso(1.13, 0, 9, 16, 1.17), torsoW, { t: tt, c: tc, uv: 4, ao: 0.1 }); sleeves(0.36, tc, tt, 1.5); for (const s of [-1, 1]) rig.add(new THREE.BoxGeometry(R * 0.36, R * 0.07, R * 0.26), 'spine', { p: [s * R * 0.24, nk + R * 0.02, sw * 0.42], r: [0.7, s * 0.25, s * -0.45], c: new THREE.Color(tc).multiplyScalar(0.93), t: 'cloth', ao: 0 }); for (let i = 0; i < 3; i++) rig.add(new THREE.SphereGeometry(0.009, 6, 5), 'spine', { p: [0, sh - tor * (0.14 + i * 0.17), sw * 0.83], c: '#efe6cf', ao: 0 }); break;
+    case 'shirt': rig.add(torso(1.13, 0, 9, 16, 1.17), torsoW, { t: tt, c: tc, uv: 4, ao: 0.1 }); sleeves(0.36, tc, tt, 1.5); for (const s of [-1, 1]) rig.add(new THREE.BoxGeometry(R * 0.36, R * 0.07, R * 0.26), 'spine', { p: [s * R * 0.24, nk + R * 0.02, sw * 0.42], r: [0.7, s * 0.25, s * -0.45], c: new THREE.Color(tc).multiplyScalar(0.93), t: 'cloth', ao: 0 }); for (let i = 0; i < 3; i++) rig.add(ball(0.009, 6, 5), 'spine', { p: [0, sh - tor * (0.14 + i * 0.17), sw * 0.83], c: '#efe6cf', ao: 0 }); break;
     case 'vest': rig.add(torso(1.05, hip + tor * 0.2, hip + tor * 0.9), torsoW, { t: 'cloth', c: tc, uv: 5, ao: 0.1 }); break;
     case 'punjabi': case 'kameez': rig.add(torso(1.14, 0, 9), torsoW, { t: tt, c: tc, uv: 4, ao: 0.05 }); rig.add(skirt(waist, legL * (o.top === 'kameez' ? 0.55 : 0.5), 0.24, 4, 1.2), skirtW, { t: tt, c: tc, uv: 3, ao: 0.1 }); sleeves(0.94, tc, tt, 1.42); break;
-    case 'frock': rig.add(torso(1.12, 0, 9), torsoW, { t: tt, c: tc, uv: 4, ao: 0.05 }); rig.add(skirt(waist, legL * 0.56, 0.95, 9, 1.16), skirtW, { t: tt, c: tc, uv: 3, ao: 0.1 }); for (const n of ['L', 'R'] as const) rig.add(new THREE.SphereGeometry(lr * 1.5, 10, 8), 'arm' + n, { p: [(n === 'L' ? 1 : -1) * sw * 1.0, sh - lr * 0.4, 0], s: [1, 0.9, 1], t: tt, c: tc, uv: 4 }); rig.add(tube([[0, waist - 0.02, 0, sw * 0.97, sw * 0.9], [0, waist + 0.025, 0, sw * 0.96, sw * 0.88]], 18), torsoW, { c: '#f7efd8', ao: 0 }); break;
+    case 'frock': rig.add(torso(1.12, 0, 9), torsoW, { t: tt, c: tc, uv: 4, ao: 0.05 }); rig.add(skirt(waist, legL * 0.56, 0.95, 9, 1.16), skirtW, { t: tt, c: tc, uv: 3, ao: 0.1 }); for (const n of ['L', 'R'] as const) rig.add(ball(lr * 1.5, 10, 8), 'arm' + n, { p: [(n === 'L' ? 1 : -1) * sw * 1.0, sh - lr * 0.4, 0], s: [1, 0.9, 1], t: tt, c: tc, uv: 4 }); rig.add(tube([[0, waist - 0.02, 0, sw * 0.97, sw * 0.9], [0, waist + 0.025, 0, sw * 0.96, sw * 0.88]], 18), torsoW, { c: '#f7efd8', ao: 0 }); break;
     case 'sari': {
       rig.add(torso(1.07, hip + tor * 0.4, 9), torsoW, { t: 'cloth', c: o.topColor ?? '#7a1f2a', uv: 4, ao: 0 }); sleeves(0.34, o.topColor ?? '#7a1f2a', 'cloth', 1.35);
       const g = torso(1.2, 0, 9, 22), ix = g.index!.array, p = g.attributes.position, keep: number[] = []; for (let i = 0; i < ix.length; i += 3) { const x = (p.getX(ix[i]) + p.getX(ix[i + 1]) + p.getX(ix[i + 2])) / 3 / sw, y = ((p.getY(ix[i]) + p.getY(ix[i + 1]) + p.getY(ix[i + 2])) / 3 - hip) / tor, z = p.getZ(ix[i]); if (y > 0.93 && !o.veil) continue; if (z > 0 && y > 0.62 + x * 0.55) continue; if (z <= 0 && y > 0.5 && x < -0.35 && !o.veil) continue; keep.push(ix[i], ix[i + 1], ix[i + 2]); } g.setIndex(keep); rig.add(g, torsoW, { t: 'cloth', c: bc, uv: 4, ao: 0.05 });
@@ -235,9 +245,9 @@ export function person(o: Look): Puppet {
     an(0, sw * 0.46, new THREE.Color(bc).multiplyScalar(0.86), 0); an(sw * 0.36, sw * 0.07, edge, 0.012);
     for (const n of ['L', 'R'] as const) { const s = n === 'L' ? 1 : -1; for (let i = 0; i < 3; i++) rig.add(new THREE.TorusGeometry(lr * 0.76, 0.0065, 5, 14), 'fore' + n, { p: [s * (sw * 0.94 + (up + fo) * oa), sh - up - fo * (0.92 - i * 0.08), 0], r: [PI / 2, 0, 0], c: i === 1 ? '#c8201c' : '#e0b64a', ao: 0 }); }
   }
-  if (o.jewels) { for (const s of [-1, 1]) { rig.add(new THREE.SphereGeometry(R * 0.055, 7, 6), 'head', { p: [s * R * 1.08, hc - R * 0.28, 0], c: '#e0b64a', ao: 0 }); rig.add(new THREE.ConeGeometry(R * 0.095, R * 0.16, 9), 'head', { p: [s * R * 1.09, hc - R * 0.41, 0], c: '#d8a836', ao: 0 }); } rig.add(tube(Array.from({ length: 13 }, (_, i): Ring => { const a = -1.5 + (i / 12) * 3; return [sin(a) * sw * 0.52, nk - tor * 0.03 - Math.cos(a) * tor * 0.13, Math.cos(a) * sw * 0.36 + sw * 0.36, 0.005, 0.005]; }), 5), 'spine', { c: '#c89a30', ao: 0 }); }
+  if (o.jewels) { for (const s of [-1, 1]) { rig.add(ball(R * 0.055, 7, 6), 'head', { p: [s * R * 1.08, hc - R * 0.28, 0], c: '#e0b64a', ao: 0 }); rig.add(new THREE.ConeGeometry(R * 0.095, R * 0.16, 9), 'head', { p: [s * R * 1.09, hc - R * 0.41, 0], c: '#d8a836', ao: 0 }); } rig.add(tube(Array.from({ length: 13 }, (_, i): Ring => { const a = -1.5 + (i / 12) * 3; return [sin(a) * sw * 0.52, nk - tor * 0.03 - Math.cos(a) * tor * 0.13, Math.cos(a) * sw * 0.36 + sw * 0.36, 0.005, 0.005]; }), 5), 'spine', { c: '#c89a30', ao: 0 }); }
   if (o.gamcha === 'shoulder') rig.add(tube([[sw * 0.5, sh - tor * 0.42, sw * 0.98, 0.01, sw * 0.27], [sw * 0.6, sh - tor * 0.05, sw * 0.82, 0.012, sw * 0.27], [sw * 0.66, sh + lr * 0.9, 0, 0.012, sw * 0.27], [sw * 0.6, sh - tor * 0.05, -sw * 0.8, 0.012, sw * 0.27], [sw * 0.5, sh - tor * 0.5, -sw * 0.92, 0.01, sw * 0.27]], 8, [1, 0, 0]), 'spine', { t: 'gamcha', uv: 5, ao: 0 });
-  if (o.gamcha === 'head') { rig.add(tube([[0, hc + R * 0.42, 0, R * 1.14, R * 1.17], [0, hc + R * 0.7, 0, R * 1.05, R * 1.07]], 22), 'head', { t: 'gamcha', uv: 5, ao: 0 }); rig.add(new THREE.SphereGeometry(R * 0.2, 8, 6), 'head', { p: [R * 0.4, hc + R * 0.55, -R * 1.1], t: 'gamcha', uv: 5 }); }
+  if (o.gamcha === 'head') { rig.add(tube([[0, hc + R * 0.42, 0, R * 1.14, R * 1.17], [0, hc + R * 0.7, 0, R * 1.05, R * 1.07]], 22), 'head', { t: 'gamcha', uv: 5, ao: 0 }); rig.add(ball(R * 0.2, 8, 6), 'head', { p: [R * 0.4, hc + R * 0.55, -R * 1.1], t: 'gamcha', uv: 5 }); }
   if (o.gamcha === 'waist') rig.add(tube([[0, waist - 0.05, belly * sw * 0.3, sw * 0.99, sw * (0.92 + belly)], [0, waist + 0.03, belly * sw * 0.3, sw * 0.97, sw * (0.9 + belly)]], 20), torsoW, { t: 'gamcha', uv: 5, ao: 0 });
   if (o.top === 'sari') for (const n of ['L', 'R'] as const) { const s = n === 'L' ? 1 : -1; for (let i = 0; i < 2; i++) rig.add(new THREE.TorusGeometry(lr * 0.78, 0.006, 5, 14), 'fore' + n, { p: [s * (sw * 0.94 + (up + fo) * oa), sh - up - fo * (0.9 - i * 0.1), 0], r: [PI / 2, 0, 0], c: i ? '#c8201c' : '#e0b64a', ao: 0 }); }
 

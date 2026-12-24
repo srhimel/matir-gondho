@@ -1,5 +1,6 @@
 // The village of Shimultoli as pure data: one connected world, no level loads.
 // x runs west to east, z runs north (-) to south (+), one unit is one metre.
+import { HAT_YARD } from './hat.ts';
 import { clamp, curve, distPolyline, fbm, noise, smooth, lerp } from '../core/util.ts';
 
 export type P2 = readonly [number, number];
@@ -70,11 +71,12 @@ export const YARDS: Ellipse[] = [
   { x: 51, z: 15, rx: 15, rz: 10 },
   { x: 55, z: -40, rx: 15, rz: 6 },
   { x: 40, z: 55, rx: 12, rz: 5.5 },
+  HAT_YARD, // keep last: see the wild growth in village.ts
 ];
 export const ellipse = (e: Ellipse, x: number, z: number) => Math.hypot((x - e.x) / e.rx, (z - e.z) / e.rz);
-export const yardAt = (x: number, z: number) => {
+export const yardAt = (x: number, z: number, list = YARDS) => {
   let m = 0;
-  for (const e of YARDS) m = Math.max(m, 1 - smooth(0.78, 1.12, ellipse(e, x, z)));
+  for (const e of list) m = Math.max(m, 1 - smooth(0.78, 1.12, ellipse(e, x, z)));
   return m;
 };
 export const PASTURE: Ellipse = { x: 12, z: -47, rx: 24, rz: 16 };
