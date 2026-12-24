@@ -1,37 +1,53 @@
 // Villagers follow a timetable; animals follow their stomachs.
 import * as THREE from 'three';
 import { clamp, damp, rng, wrapAngle } from '../core/util.ts';
-import { makeCast, type Puppet } from '../assets/characters.ts';
+import { CAST, makeCast, person, type Puppet } from '../assets/characters.ts';
+import { give } from './hold.ts';
 import { asset } from '../assets/registry.ts';
 import * as A from '../assets/animals.ts';
 import { ox } from '../assets/animals.ts';
 import * as P from '../assets/props.ts';
-import type { Person, Spot } from '../content/people.ts';
+import type { Act, Person, Spot } from '../content/people.ts';
 import type { Village } from '../world/village.ts';
 import { PLOUGH_PLOT, WATER_Y, shore } from '../world/map.ts';
 import { Actor } from './actor.ts';
 
 export class Npc extends Actor {
-  who: Person; spot: Spot; line = 0; busy = false; /** Set by a mission to take the villager over. */ hired = false;
-  private wait = 0; private prop: THREE.Object3D | null = null; private propId = ''; private r: ReturnType<typeof rng>; settled = false;
-  constructor(who: Person, v: Village, hour: number) { super(makeCast(who.id), v); this.who = who; this.spot = this.at(hour); this.r = rng(who.id.length * 97 + who.id.charCodeAt(0)); this.gait.stride = this.puppet.height > 1.45 ? 1.6 : 1.45; this.settle(true); }
+  who: Person; spot: Spot; line = 0; busy = false; /** Set by a mission to take the villager over. */ hired = false; gone = false;
+  private wait = 0; private prop: THREE.Object3D | null = null; private propId = ''; private r: ReturnType<typeof rng>; settled = false; private n = 0; private left = 0;
+  constructor(who: Person, v: Village, hour: number) {
+    super(who.change ? person({ ...CAST[who.id].look, ...who.change }, true) : makeCast(who.id), v); this.who = who; const key = who.key ?? who.id; this.r = rng(key.length * 97 + key.charCodeAt(0) + key.charCodeAt(key.length - 1) * 7); this.spot = this.at(hour); this.gone = !!this.spot.away; this.n = this.spot.acts ? Math.floor(this.r() * this.spot.acts.length) : 0; this.gait.stride = this.puppet.height > 1.45 ? 1.6 : 1.45; this.settle(true);
+  }
   /** Set by the game each frame. */
   static raining = false;
   private at(h: number) { if (Npc.raining && this.who.shelter) return this.who.shelter; let s = this.who.spots[this.who.spots.length - 1]; for (const q of this.who.spots) if (h >= q.h) s = q; return s; }
-  private settle(jump = false) { const s = this.spot; if (jump) this.place(s.x, s.z, s.yaw); this.goalYaw = s.yaw; this.settled = true; this.lift = s.seat ?? 0; this.setProp(s.prop ?? ''); this.gait.idle = s.pose ?? 'idle'; }
+  /** The small job in hand, if this hour has any. */
+  get act(): Act | null { return this.spot.acts?.[this.n % this.spot.acts.length] ?? null; }
+  /** Where they are meant to be right now, and how they stand there. */
+  get here(): { x: number; z: number; yaw: number; pose?: string; seat?: number; hold?: string } { const s = this.spot, a = this.act; return a ? { x: a.x, z: a.z, yaw: a.yaw ?? s.yaw, pose: a.pose, seat: a.seat, hold: a.hold } : { x: s.x, z: s.z, yaw: s.yaw, pose: s.pose, seat: s.seat, hold: s.prop }; }
+  /** The effect the world should add, while they are really at it. */
+  get fx() { return this.settled && !this.hired && !this.busy && !this.moving && !this.gone ? this.act?.fx : undefined; }
+  private settle(jump = false) { const s = this.here; if (jump) { this.path = []; this.onArrive = undefined; this.speed = 0; this.place(s.x, s.z, s.yaw); } this.goalYaw = s.yaw; this.settled = true; this.lift = s.seat ?? 0; this.setProp(s.hold ?? ''); this.gait.idle = s.pose ?? 'idle'; this.left = (this.act?.sec ?? 10) * (0.85 + this.r() * 0.3); }
+  private go(pace = 1.5) { const s = this.here; this.settled = false; this.lift = 0; this.gait.idle = 'idle'; if ((s.hold ?? '') !== this.propId) this.setProp(''); if (Math.hypot(s.x - this.pos.x, s.z - this.pos.z) < 0.35) this.settle(); else this.goTo(s.x, s.z, pace, () => this.settle()); }
+  /** Leave this job for the next one. */
+  next() { const a = this.spot.acts; if (!a) return; this.n = (this.n + 1) % a.length; this.path = []; this.go(this.act!.pace ?? 1.45); }
   /** Give the villager back to their timetable: they walk to where they should be. */
-  goHome(pace = 1.5) { this.hired = false; this.settled = false; this.gait.idle = 'idle'; this.puppet.face('calm'); this.goTo(this.spot.x, this.spot.z, pace, () => this.settle()); }
-  private setProp(id: string) { if (id === this.propId) return; this.prop?.removeFromParent(); this.prop = null; this.propId = id; if (!id) return; const o = asset(id).make().root; if (id === 'rod') this.puppet.hold(o, 'handR', [0, -0.05, 0.05], [1.15, 0, 0]); else { o.position.set(0.95, 0, 0.1); this.root.add(o); } this.prop = o; }
+  goHome(pace = 1.5) { this.hired = false; this.puppet.face('calm'); this.go(pace); }
+  private setProp(id: string) { if (id === this.propId) return; this.prop?.removeFromParent(); this.prop = null; this.propId = id; if (!id) return; const held = give(this.puppet, id); if (held) { this.prop = held; return; } const o = asset(id).make().root; if (id === 'rod') this.puppet.hold(o, 'handR', [0, -0.05, 0.05], [1.15, 0, 0]); else { o.position.set(0.95, 0, 0.1); this.root.add(o); } this.prop = o; }
   /** A mission borrows this villager: empty hands, standing, going nowhere. */
-  take(x?: number, z?: number, yaw?: number, pose = 'idle') { this.hired = true; this.path = []; this.lift = 0; this.speed = 0; this.gait.walk = 'walk'; this.gait.run = 'run'; this.gait.idle = pose; this.setProp(''); this.puppet.look = undefined; if (x !== undefined && z !== undefined) this.place(x, z, yaw ?? this.yaw); return this; }
+  take(x?: number, z?: number, yaw?: number, pose = 'idle') { this.hired = true; this.path = []; this.onArrive = undefined; this.root.rotation.x = 0; this.lift = 0; this.speed = 0; this.gait.walk = 'walk'; this.gait.run = 'run'; this.gait.idle = pose; this.setProp(''); this.puppet.look = undefined; if (x !== undefined && z !== undefined) this.place(x, z, yaw ?? this.yaw); return this; }
+  /** Called when a small job begins with something to say. */
+  static onSay?: (n: Npc, w: [string, string]) => void;
   tick(dt: number, hour: number, player: THREE.Vector3, near: boolean) {
-    if (this.hired && this.propId) this.setProp('');
+    if (this.hired && this.propId) this.setProp(''); const far = !near || !!this.who.still;
     if (!this.hired) {
-      const s = this.at(hour); if (s !== this.spot && !this.busy) { this.spot = s; this.settled = false; this.lift = 0; this.gait.idle = 'idle'; if (s.prop !== this.propId) this.setProp(''); if (!near || this.who.still) this.settle(true); else this.goTo(s.x, s.z, 1.7, () => this.settle()); }
+      const s = this.at(hour), was = this.gone, linger = !!s.away && !was && near && Math.hypot(player.x - this.pos.x, player.z - this.pos.z) < 40 && hour < s.h + 1.2; // nobody melts away in plain sight
+      if (s !== this.spot && !this.busy && !linger) { this.spot = s; this.gone = !!s.away; this.n = 0; if (far || was || this.gone) this.settle(true); else this.go(1.7); }
+      else if (this.settled && s.acts && !this.busy && !this.moving && (this.left -= dt) < 0) { this.n = (this.n + 1) % s.acts.length; if (!near) this.settle(true); else this.go(this.act!.pace ?? 1.45); if (this.act!.say && near) Npc.onSay?.(this, this.act!.say); }
       if (this.settled && s.roam && !this.busy && !this.moving && near && (this.wait -= dt) < 0) { this.wait = 3 + this.r() * 6; const a = this.r() * 6.28, d = this.r() * s.roam, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (this.v.nav.walkable(x, z)) this.goTo(x, z, this.puppet.height < 1.3 && this.r() < 0.4 ? 3.6 : 1.2); }
     }
-    const dx = player.x - this.pos.x, dz = player.z - this.pos.z, d = Math.hypot(dx, dz), yaw = wrapAngle(Math.atan2(dx, dz) - this.yaw); this.puppet.look = d < 5 && Math.abs(yaw) < 1.9 && !this.moving ? { yaw: clamp(yaw, -1, 1) * 0.85, pitch: clamp((this.puppet.height - 1.25) * 0.5, -0.1, 0.25) } : undefined;
-    this.root.visible = d < 75; this.update(near ? dt : Math.min(dt, 0.05), d < 48);
+    const dx = player.x - this.pos.x, dz = player.z - this.pos.z, d = Math.hypot(dx, dz), yaw = wrapAngle(Math.atan2(dx, dz) - this.yaw), idle = this.gait.idle === 'idle' || this.gait.idle === 'floor' || this.gait.idle === 'sit'; this.puppet.look = d < 5 && Math.abs(yaw) < 1.9 && !this.moving && (idle || this.busy) ? { yaw: clamp(yaw, -1, 1) * 0.85, pitch: clamp((this.puppet.height - 1.25) * 0.5, -0.1, 0.25) } : undefined;
+    this.root.visible = d < 75 && !(this.gone && !this.hired); this.update(near ? dt : Math.min(dt, 0.05), d < 48 && this.root.visible);
   }
 }
 

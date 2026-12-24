@@ -1,12 +1,13 @@
 // The village of Shimultoli as pure data: one connected world, no level loads.
 // x runs west to east, z runs north (-) to south (+), one unit is one metre.
 import { HAT_YARD } from './hat.ts';
+import { LAKE, OUTER_ROADS, OUTER_YARDS } from './land.ts';
 import { clamp, curve, distPolyline, fbm, noise, smooth, lerp } from '../core/util.ts';
 
 export type P2 = readonly [number, number];
 export interface Text { bn: string; en: string }
 
-export const BOUNDS = { x0: -92, x1: 92, z0: -70, z1: 70 } as const;
+export const BOUNDS = { x0: -150, x1: 92, z0: -70, z1: 128 } as const;
 export const WATER_Y = -0.6;
 /** Deeper than this under the surface and you are no longer wading. */
 export const WADE = 0.28;
@@ -24,14 +25,16 @@ export function shore(x: number, z: number) {
   const pond = (Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) - 1) * POND.rz + wob;
   const river = Math.abs(x - riverX(z)) - RIVER_HALF + wob;
   const canal = z > 40 && x > -14 ? distPolyline(x, z, CANAL) - CANAL_HALF + wob * 0.6 : 99;
-  return Math.min(pond, river, canal);
+  const lake = (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) - 1) * LAKE.rz + wob;
+  return Math.min(pond, river, canal, lake);
 }
 function depthAt(x: number, z: number) {
   return Math.abs(x - riverX(z)) < RIVER_HALF + 5 ? 3.2 : 2.3;
 }
 
 // ---------------------------------------------------------------- roads
-export const ROADS: { w: number; pts: [number, number][]; box: number[] }[] = (
+interface Road { w: number; pts: [number, number][]; box: number[] }
+const LAID = (
   [
     [1.3, [[-35, 21], [-28, 16.5], [-22, 16], [-19.5, 5], [-18, -10], [-16, -20]]],
     [1.6, [[-92, -9], [-74, -12], [-60, -15], [-42, -19.5], [-16, -20.5], [2, -22], [20, -23], [38, -25], [52, -28]]],
@@ -43,16 +46,21 @@ export const ROADS: { w: number; pts: [number, number][]; box: number[] }[] = (
     [1.3, [[50, 15.5], [50, 2], [47, -13], [51, -28]]],
     [1.2, [[51, 17], [47, 33], [39, 47]]],
     [0.8, [[37, 50], [30, 57], [25, 61.5], [23, 70]]],
+    ...OUTER_ROADS,
   ] as [number, P2[]][]
-).map(([w, pts]) => {
+).map(([w, pts]): Road => {
   const c = curve(pts), xs = c.map((p) => p[0]), zs = c.map((p) => p[1]);
   return { w, pts: c, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
 });
 
+export const ROADS = LAID;
+/** The roads there were before the village grew. */
+export const OLD_ROADS = LAID.slice(0, 10);
+
 /** Signed distance to the nearest road edge, capped at 5 m. */
-export const roadDist = (x: number, z: number) => {
+export const roadDist = (x: number, z: number, list = ROADS) => {
   let best = 5;
-  for (const r of ROADS) if (x > r.box[0] - 7 && x < r.box[1] + 7 && z > r.box[2] - 7 && z < r.box[3] + 7) best = Math.min(best, distPolyline(x, z, r.pts) - r.w);
+  for (const r of list) if (x > r.box[0] - 7 && x < r.box[1] + 7 && z > r.box[2] - 7 && z < r.box[3] + 7) best = Math.min(best, distPolyline(x, z, r.pts) - r.w);
   return best;
 };
 
@@ -71,8 +79,11 @@ export const YARDS: Ellipse[] = [
   { x: 51, z: 15, rx: 15, rz: 10 },
   { x: 55, z: -40, rx: 15, rz: 6 },
   { x: 40, z: 55, rx: 12, rz: 5.5 },
-  HAT_YARD, // keep last: see the wild growth in village.ts
+  HAT_YARD,
+  ...OUTER_YARDS,
 ];
+/** The yards the older plants were sown around. */
+export const OLD_YARDS = YARDS.slice(0, 11);
 export const ellipse = (e: Ellipse, x: number, z: number) => Math.hypot((x - e.x) / e.rx, (z - e.z) / e.rz);
 export const yardAt = (x: number, z: number, list = YARDS) => {
   let m = 0;
@@ -131,7 +142,7 @@ export const isDeep = (x: number, z: number) => waterDepth(x, z) > WADE;
 
 // ---------------------------------------------------------------- named places
 export type AreaId =
-  | 'home' | 'cowshed' | 'paddy' | 'pond' | 'banyan' | 'school' | 'market' | 'ghat' | 'orchard' | 'pasture' | 'tea' | 'fair';
+  | 'home' | 'cowshed' | 'paddy' | 'pond' | 'banyan' | 'school' | 'market' | 'ghat' | 'orchard' | 'pasture' | 'tea' | 'fair' | 'lake' | 'potters' | 'south';
 export interface Area { id: AreaId; name: Text; note: Text; x: number; z: number; r: number; spawn: P2 }
 const A = (id: AreaId, bn: string, en: string, nbn: string, nen: string, x: number, z: number, r: number, spawn: P2): Area =>
   ({ id, name: { bn, en }, note: { bn: nbn, en: nen }, x, z, r, spawn });
@@ -148,6 +159,9 @@ export const AREAS: Area[] = [
   A('ghat', 'নদীর ঘাট', 'River ghat', 'নৌকা আর নদীর হাওয়া', 'Boats and river wind', 72, 22, 9, [68, 21.5]),
   A('orchard', 'আমবাগান', 'Mango orchard', 'ঝড়ের দিনে আম কুড়ানো', 'Mangoes fall when it storms', -66, 45, 14, [-60, 40]),
   A('fair', 'মেলার মাঠ', 'Fairground', 'পৌষ মেলা বসবে এখানে', 'The winter fair is held here', 40, 54, 12, [38, 50]),
+  A('lake', 'পদ্ম দিঘি', 'Lotus lake', 'ফোটা পদ্ম আর কলার ভেলা', 'Lotus in bloom, and a banana raft', -119, 20, 17, [-114, 4]),
+  A('potters', 'কুমারপাড়া', "Potters' lane", 'মাটি, চাকা আর ভাটার ধোঁয়া', 'Clay, wheels and kiln smoke', -10, 104, 17, [-13, 101]),
+  A('south', 'দক্ষিণপাড়া', 'South hamlet', 'মসজিদ, তাঁতঘর আর মাঝিদের ঘর', 'The mosque, the weaver and the boatmen', 47, 89, 16, [44, 86.6]),
 ];
 export const area = (id: AreaId) => AREAS.find((a) => a.id === id)!;
 export function areaAt(x: number, z: number): Area | null {

@@ -4,9 +4,10 @@ import { clamp, lerp, smooth, rng } from '../core/util.ts';
 import { U, bladeMaterial } from '../assets/materials.ts';
 import { noiseTexture, tex } from '../assets/textures.ts';
 import { BOUNDS, CROPS, FIELD, GARDEN, PASTURE, WADE, WATER_Y, PLOUGH_PLOT, YARDS, ellipse, height, inGarden, plotAt, roadDist, shore, yardAt } from './map.ts';
+import { inJute } from './land.ts';
 import { tuft } from '../assets/nature.ts';
 
-const X0 = -140, X1 = 140, Z0 = -120, Z1 = 112, STEP = 1;
+const X0 = -200, X1 = 140, Z0 = -120, Z1 = 172, STEP = 1;
 const NX = (X1 - X0) / STEP + 1, NZ = (Z1 - Z0) / STEP + 1;
 
 export interface Shade { x: number; z: number; r: number; a: number }
@@ -100,7 +101,7 @@ export class Ground {
     const area = (BOUNDS.x1 - BOUNDS.x0 + 40) * (BOUNDS.z1 - BOUNDS.z0 + 30);
     for (let i = 0; i < area * 3.4 * density; i++) {
       const x = r.range(BOUNDS.x0 - 20, BOUNDS.x1 + 20), z = r.range(BOUNDS.z0 - 15, BOUNDS.z1 + 15);
-      if (plotAt(x, z) || inGarden(x, z, 0.4)) continue; const sh = shore(x, z); if (sh < 0.7) continue;
+      if (plotAt(x, z) || inGarden(x, z, 0.4) || inJute(x, z)) continue; const sh = shore(x, z); if (sh < 0.7) continue;
       const rd = roadDist(x, z); if (rd < 0.35 || yardAt(x, z) > 0.42 || blocked(x, z)) continue;
       const pas = ellipse(PASTURE, x, z) < 0.95; put(sh < 1.7 && r() < 0.5 ? 'tall' : 'grass', x, z, pas ? r.range(0.5, 0.75) : r.range(0.7, 1.45), r() < 0.16 ? '#cfc885' : '#a3bb62');
     }

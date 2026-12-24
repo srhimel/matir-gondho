@@ -16,7 +16,7 @@ export function makeWater(g: Ground) {
   const pos: number[] = [], dep: number[] = [], idx: number[] = [];
   const quad = (x: number, z: number, w: number, d: number, y: number, depth: (x: number, z: number) => number, flow: number) => { const b = pos.length / 3; for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X = x + i * w, Z = z + j * d; pos.push(X, y, Z); dep.push(depth(X, Z), flow); } idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); };
   const D = (x: number, z: number) => WATER_Y - g.y(x, z);
-  for (let x = -26; x < 139; x += 2) for (let z = -118; z < 111; z += 2) if (Math.max(D(x, z), D(x + 2, z), D(x, z + 2), D(x + 2, z + 2), D(x + 1, z + 1)) > -0.05) quad(x, z, 2, 2, WATER_Y, D, Math.abs(x - riverX(z)) < 18 ? 1 : 0);
+  for (let x = -138; x < 139; x += 2) for (let z = -118; z < 171; z += 2) if (Math.max(D(x, z), D(x + 2, z), D(x, z + 2), D(x + 2, z + 2), D(x + 1, z + 1)) > -0.05) quad(x, z, 2, 2, WATER_Y, D, Math.abs(x - riverX(z)) < 18 ? 1 : 0);
   const pw = (FIELD.x1 - FIELD.x0) / FIELD.cols, pd = (FIELD.z1 - FIELD.z0) / FIELD.rows;
   CROPS.forEach((r, j) => r.forEach((c, i) => { if (c === 'seedling') quad(FIELD.x0 + i * pw + 0.4, FIELD.z0 + j * pd + 0.4, pw - 0.8, pd - 0.8, -0.07, () => 0.16, 0); }));
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 2)); geo.setIndex(idx);

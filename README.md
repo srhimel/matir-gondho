@@ -37,6 +37,8 @@ npm run build    # writes dist/index.html
 | `src/assets` | Every model, texture and animation, plus `registry.ts`, the full list |
 | `src/content/folk.ts`, `secrets.ts` | Villagers outside the missions, and the twelve hidden surprises |
 | `src/content/bazar.ts`, `src/world/hat.ts`, `src/assets/bazar.ts` | The হাট: its people, its layout, its stalls and goods |
+| `src/content/people.ts`, `neighbours.ts`, `life.ts` | Everyone's daily jobs, the neighbours, the children's games, and what moves with them (swing, net, kites, boats) |
+| `src/world/land.ts` | The outer village: lotus lake, western houses, southern hamlet, jute fields |
 | `src/audio` | The azaan, cows, narrator, market crowd and sellers' calls, with their licences in `CREDITS.md` |
 | `src/ui` | Menus, dialogue, asset gallery |
 | `tools` | Contact sheet of all assets (`/tools/sheet.html?cat=people` while the dev server runs) and scripted play tests |

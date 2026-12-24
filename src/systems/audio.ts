@@ -61,9 +61,14 @@ export class Sound {
   /** A seller crying his wares, from a clip. Farther off it is softer and duller. */
   cry(k: string, near: number, pan: number) { if (!this.c || near < 0.04 || this.call || this.tale) return; void this.load(k).then((b) => { if (b && this.c) this.run(b, this.at(0.1 + near * 0.62, pan), 1, { rate: 0.95 + Math.random() * 0.09, lp: 1300 + near * near * 7000 }); }); }
   coins(near = 1, pan = 0) { if (!this.c) return; const to = this.at(0.16 * near, pan); for (let i = 0; i < 3; i++) { const f = 3100 + Math.random() * 1500; this.tone(to, 'sine', [f, f * 0.995], 0.16, 0.3, { at: i * 0.085 + Math.random() * 0.03, atk: 0.002 }); } }
-  private crowd = false; private crowdG: GainNode | null = null;
-  /** The murmur of the হাট: a real market, looped. */
-  private murmur(v: number, t: number) { if (v > 0.01 && !this.crowd) { this.crowd = true; void this.load('bazar').then((b) => { if (!b || !this.c) return; const s = this.c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0.3; s.loopEnd = 26.3; this.crowdG = this.g(this.amb, 0); s.connect(this.crowdG); s.start(0, 0.3 + Math.random() * 20); }); } this.crowdG?.gain.setTargetAtTime(v * (this.call ? 0.25 : this.tale ? 0.5 : 1), t, 0.7); }
+  /** Work sounds: an axe or a hammer, a rubbed stone, the rice pounder, a bicycle bell. `v` is how near it is. */
+  knock(v: number, f = 200) { if (!this.c || v < 0.05) return; const to = this.at(0.2 * v, Math.random() * 0.6 - 0.3); this.tone(to, 'triangle', [f, f * 0.55], 0.09, 0.6, { atk: 0.003 }); this.hiss(to, f * 4, 1.2, 0.05, 0.4); }
+  rub(v: number) { if (!this.c || v < 0.05) return; this.hiss(this.at(0.1 * v, 0), 900, 0.8, 0.28, 0.5, 0, 'bandpass', 500); }
+  thump(v: number) { if (!this.c || v < 0.05) return; const to = this.at(0.4 * v, 0); this.tone(to, 'sine', [120, 52], 0.2, 0.7, { atk: 0.004 }); this.hiss(to, 320, 0.7, 0.09, 0.3); }
+  ting(v = 1) { if (!this.c) return; const to = this.at(0.09 * v, 0); for (let i = 0; i < 6; i++) this.tone(to, 'triangle', [2350, 2340], 0.13, 0.4, { at: i * 0.07, atk: 0.002 }); }
+  private loops: Record<string, { g: GainNode | null }> = {};
+  /** A recorded murmur that is always there, louder when near: `sec` is its loop length. */
+  private bedOf(k: string, sec: number, v: number, t: number) { let l = this.loops[k]; if (!l) { if (v < 0.01) return; l = this.loops[k] = { g: null }; void this.load(k).then((b) => { if (!b || !this.c) return; const s = this.c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0.3; s.loopEnd = sec + 0.3; l.g = this.g(this.amb, 0); s.connect(l.g); s.start(0, 0.3 + Math.random() * sec * 0.8); }); } l.g?.gain.setTargetAtTime(v * (this.call ? 0.25 : this.tale ? 0.5 : 1), t, 0.7); }
   creak() { if (!this.c) return; this.tone(this.sfx, 'triangle', [180, 260, 210, 320], 0.7, 0.04, { lp: 900, vib: 5, vr: 6 }); this.hiss(this.sfx, 500, 2, 0.3, 0.06, 0.1); }
   pat() { if (!this.c) return; for (const a of [0, 0.2]) { this.hiss(this.sfx, 520, 0.8, 0.09, 0.3, a); this.tone(this.sfx, 'sine', [150, 80], 0.09, 0.22, { at: a }); } }
   bell() { if (!this.c) return; const f = 1150 + Math.random() * 130; this.tone(this.sfx, 'triangle', [f, f * 0.995], 0.34, 0.025); }
@@ -83,10 +88,10 @@ export class Sound {
     for (const [n, d] of L) { const f = base * 2 ** (sc[n] / 12), k = d * 0.78; for (const to of [this.mus, this.hall]) { this.tone(to, 'sine', prev ? [prev * 0.6 + f * 0.4, f, f, f] : [f * 0.94, f, f, f], k, 0.1, { at: t, atk: 0.09, vib: k > 0.9 ? f * 0.005 : 0, vr: 4.6 }); this.tone(to, 'triangle', [f * 2, f * 2], k, 0.012, { at: t, atk: 0.1 }); } this.hiss(this.mus, f * 2, 6, k * 0.7, 0.012, t); prev = f; t += k; } for (let i = 0; i < t; i += 1.56) for (const q of [98, 147]) this.tone(this.mus, 'sine', [q * 2, q * 2], 1.3, 0.022, { at: i + (q > 100 ? 0.78 : 0), atk: 0.05 }); return t;
   }
   // ---- the air of the place
-  update(dt: number, s: { hour: number; rain: number; wind: number; fog: number; nearWater: number; nearRoof: number; nearHome: number; market: number; outdoors: boolean }) {
+  update(dt: number, s: { hour: number; rain: number; wind: number; fog: number; nearWater: number; nearRoof: number; nearHome: number; market: number; joy: number; outdoors: boolean }) {
     const c = this.c; if (!c || c.state !== 'running') return; const t = c.currentTime, set = (k: string, v: number) => this.bed[k].gain.setTargetAtTime(v, t, 0.5), h = s.hour, dry = 1 - clamp(s.rain * 1.6), day = smooth(5, 6, h) * (1 - smooth(17.6, 18.6, h));
     const gust = 0.6 + 0.4 * Math.sin(t * 0.43) * Math.sin(t * 0.17); set('wind', 0.028 + s.wind * 0.13 * gust); this.windF.frequency.setTargetAtTime(300 + s.wind * 330 * gust, t, 0.6); set('rain', s.rain * 0.17); set('roof', s.rain * s.nearRoof * 0.34); set('water', s.nearWater * (0.03 + 0.02 * Math.sin(t * 1.3)));
-    const pan = () => Math.random() * 1.6 - 0.8, P = this.at.bind(this); this.murmur(s.market * 0.54, t);
+    const pan = () => Math.random() * 1.6 - 0.8, P = this.at.bind(this); this.bedOf('bazar', 26, s.market * 0.54, t); this.bedOf('kids', 20, s.joy * 0.4, t);
     if (s.market > 0.25) { // small noises of buying and selling
       this.every('pans', 5, 13, t, () => { const to = P(0.05 * s.market, pan()), f = 1900 + Math.random() * 500; for (let i = 0; i < 2; i++) this.tone(to, 'triangle', [f, f * 0.99], 0.32, 0.4, { at: i * 0.17, atk: 0.003 }); }); this.every('hatcoins', 6, 15, t, () => this.coins(0.45 * s.market, pan())); this.every('hathens', 6, 16, t, () => { const to = P(0.05 * s.market, pan()); for (let i = 0; i < 4; i++) this.tone(to, 'triangle', [470, 560, 400], 0.07, 0.4, { at: i * 0.15 + Math.random() * 0.03, lp: 1500 }); });
       this.every('cycle', 14, 38, t, () => { const to = P(0.06 * s.market, pan()); for (let i = 0; i < 5; i++) this.tone(to, 'triangle', [2350, 2340], 0.12, 0.35, { at: i * 0.075, atk: 0.002 }); }); this.every('thud', 8, 22, t, () => { const to = P(0.2 * s.market, pan()); this.hiss(to, 240, 0.8, 0.12, 0.6); this.tone(to, 'sine', [110, 60], 0.12, 0.4); });
