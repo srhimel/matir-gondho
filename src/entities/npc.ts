@@ -98,11 +98,11 @@ export class Birds {
 /** A football you can kick anywhere. */
 export class Ball {
   mesh = P.football().build(); pos: THREE.Vector3; vel = new THREE.Vector3(); private v: Village; onKick?: (power: number) => void; onSplash?: () => void; home: [number, number];
-  constructor(v: Village, x: number, z: number) { this.v = v; const m = this.mesh.children[0] as THREE.Mesh; m.geometry.translate(0, -0.15, 0); m.position.y = 0.15; this.home = [x, z]; this.pos = new THREE.Vector3(x, v.y(x, z), z); }
+  constructor(v: Village, x: number, z: number) { this.v = v; const m = this.mesh.children[0] as THREE.Mesh; m.geometry.translate(0, -0.15, 0); m.position.y = 0.15; this.home = [x, z]; this.pos = new THREE.Vector3(x, v.y(x, z), z); this.mesh.position.copy(this.pos); }
   /** Raju's feet move the ball; off during a match, which has its own rules. */
   feet = true;
   private ax = new THREE.Vector3(); private q = new THREE.Quaternion();
-  reset() { this.pos.set(this.home[0], this.v.y(...this.home), this.home[1]); this.vel.set(0, 0, 0); }
+  reset() { this.pos.set(this.home[0], this.v.y(...this.home), this.home[1]); this.vel.set(0, 0, 0); this.mesh.position.copy(this.pos); }
   kick(dx: number, dz: number, p: number, up = 0.3) { this.vel.set(dx * p, p * up, dz * p); this.onKick?.(p); }
   tick(dt: number, player: Actor) {
     const dx = this.pos.x - player.pos.x, dz = this.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (this.feet && d < 0.5 && this.pos.y < player.pos.y + 0.7) { const s = Math.max(1.4, player.speed); if (this.vel.x * dx + this.vel.z * dz < s * d) { const f = 0.55, X = (dx / (d || 1)) * (1 - f) + Math.sin(player.yaw) * f, Z = (dz / (d || 1)) * (1 - f) + Math.cos(player.yaw) * f; this.kick(X, Z, s * (player.speed > 3.4 ? 1.95 : 1.4), player.speed > 3.4 ? 0.3 : 0.05); } }

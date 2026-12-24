@@ -72,7 +72,12 @@ New system = what has to be built that later missions reuse.
 
 Good set to show people first: missions 1, 2, 3, 5 and 9, the vertical slice the storyboard recommends.
 
-## 6. Risks
+## 6. Outside the missions
+
+- **Folk:** three women (ফুলবানু, জমিলা খালা, নতুন বউ) carry kolshis between their yard and the river morning and afternoon, in শাড়ি worn the old village way without a blouse. লালু বাউল sings by the banyan, the market and, at dusk, the river ghat. The bioscope man stands near the banyan by day.
+- **Twelve secrets:** the women's gossip gives hints, the notebook's গোপন page keeps count, and finding all twelve brings fireflies at night. Text is in `src/content/secrets.ts`, behaviour in `src/content/folk.ts`.
+
+## 7. Risks
 
 - **Phones:** older ones may struggle. Graphics step down automatically, but this needs testing on real devices.
 - **Dialogue:** the everyday lines I wrote should be read by a native speaker for your region's voice.

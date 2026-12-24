@@ -35,6 +35,7 @@ npm run build    # writes dist/index.html
 | `src/world` | Map data, terrain, water, weather, village layout, path finding |
 | `src/entities` | Player, villagers, animals, football |
 | `src/assets` | Every model, texture and animation, plus `registry.ts`, the full list |
+| `src/content/folk.ts`, `secrets.ts` | Villagers outside the missions, and the twelve hidden surprises |
 | `src/audio` | The azaan, cows and narrator, with their licences in `CREDITS.md` |
 | `src/ui` | Menus, dialogue, asset gallery |
 | `tools` | Contact sheet of all assets (`/tools/sheet.html?cat=people` while the dev server runs) and scripted play tests |

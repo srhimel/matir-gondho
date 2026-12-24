@@ -67,6 +67,11 @@ export class Sound {
   wings() { if (!this.c) return; for (let i = 0; i < 6; i++) this.hiss(this.sfx, 1100, 1.2, 0.06, 0.09 - i * 0.012, i * 0.075); }
   rooster(v = 0.12, pan = 0) { if (!this.c) return; const to = this.at(v, pan); ([[520, 700, 0.16, 0], [700, 760, 0.18, 0.2], [760, 1050, 0.2, 0.42], [1060, 980, 0.62, 0.64]] as const).forEach(([a, b, d, at]) => this.tone(to, 'sawtooth', [a, b, b * 0.96], d, 0.4, { at, lp: 2600 })); }
   /** An original little melody on a bamboo flute (বাঁশি). */
+  /** The baul's একতারা: soft plucks over one steady string, about sixteen seconds. */
+  ektara() {
+    if (!this.c) return 0; this.quietFor = Math.max(this.quietFor, 19); const b = 196, N = [7, 9, 7, 4, 2, 4, 7, 4, 2, 0, 2, 4, 2, 0, -3, 0, 7, 9, 12, 9, 7, 4, 7, 9, 7, 4, 2, 0, 2, 4, 2, 0], st = 0.5;
+    N.forEach((n, i) => { const f = b * 2 ** (n / 12), at = 0.1 + i * st; for (const [to, v] of [[this.mus, 0.12], [this.hall, 0.1]] as const) { this.tone(to, 'triangle', [f * 1.015, f, f], 0.62, v, { at, atk: 0.006, lp: 1900 }); this.tone(to, 'sine', [f * 2, f * 2], 0.3, v * 0.3, { at, atk: 0.004 }); } if (i % 2 === 0) this.tone(this.mus, 'sine', [b, b], 0.8, 0.05, { at, atk: 0.01 }); }); return N.length * st;
+  }
   tune() {
     if (!this.c) return 0; const sc = [0, 2, 4, 7, 9, 12, 14, 16], base = 392; const L = [[[4, 1.2], [5, 0.6], [4, 0.6], [3, 1.6], [2, 0.6], [3, 0.6], [1, 2.2]], [[2, 0.8], [3, 0.8], [5, 1.6], [6, 0.5], [5, 0.5], [4, 2], [3, 0.6], [2, 0.6], [0, 2.4]], [[5, 1.4], [6, 0.5], [7, 1.6], [5, 0.6], [4, 0.6], [3, 1.4], [4, 0.6], [2, 2.4]], [[0, 0.7], [1, 0.7], [2, 1.4], [4, 0.7], [3, 1.6], [1, 0.7], [0, 2.4]]][Math.floor(Math.random() * 4)]; let t = 0.1, prev = 0;
     for (const [n, d] of L) { const f = base * 2 ** (sc[n] / 12), k = d * 0.78; for (const to of [this.mus, this.hall]) { this.tone(to, 'sine', prev ? [prev * 0.6 + f * 0.4, f, f, f] : [f * 0.94, f, f, f], k, 0.1, { at: t, atk: 0.09, vib: k > 0.9 ? f * 0.005 : 0, vr: 4.6 }); this.tone(to, 'triangle', [f * 2, f * 2], k, 0.012, { at: t, atk: 0.1 }); } this.hiss(this.mus, f * 2, 6, k * 0.7, 0.012, t); prev = f; t += k; } for (let i = 0; i < t; i += 1.56) for (const q of [98, 147]) this.tone(this.mus, 'sine', [q * 2, q * 2], 1.3, 0.022, { at: i + (q > 100 ? 0.78 : 0), atk: 0.05 }); return t;

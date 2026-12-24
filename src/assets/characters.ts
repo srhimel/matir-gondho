@@ -11,10 +11,10 @@ const EXPR: Expr[] = ['calm', 'blink', 'happy', 'talk', 'wow', 'sad', 'angry', '
 export interface Look {
   h: number; head?: number; build?: number; skin?: string;
   hair?: 'short' | 'messy' | 'curly' | 'side' | 'bald' | 'long' | 'pigtails' | 'bun' | 'crop'; hairColor?: string;
-  top?: 'shirt' | 'vest' | 'punjabi' | 'sari' | 'frock' | 'bare' | 'kameez'; topColor?: string; topTex?: TexName;
+  top?: 'shirt' | 'vest' | 'punjabi' | 'sari' | 'frock' | 'bare' | 'kameez' | 'shari'; topColor?: string; topTex?: TexName;
   bottom?: 'shorts' | 'lungi' | 'sari' | 'skirt' | 'pants'; bottomColor?: string; bottomTex?: TexName;
   veil?: boolean; cap?: boolean; gamcha?: 'shoulder' | 'head' | 'waist'; beard?: string; moustache?: string; glasses?: boolean;
-  feet?: 'sandals' | 'bare'; brow?: number; lashes?: boolean; lips?: string; bindi?: boolean; wrinkles?: boolean; ribbon?: string; belly?: number; stick?: boolean;
+  feet?: 'sandals' | 'bare'; brow?: number; lashes?: boolean; lips?: string; bindi?: boolean; /** Earrings and a necklace. */ jewels?: boolean; wrinkles?: boolean; ribbon?: string; belly?: number; stick?: boolean;
 }
 
 function faceTexture(o: Look) {
@@ -104,6 +104,12 @@ export const PEOPLE_POSES: Record<string, PoseFn> = {
   wave: (t, p, s) => { PEOPLE_POSES.idle(t, p, s); s('armR', 0, 0, -2.5); s('foreR', 0, 0, -0.25 + sin(t * 9) * 0.45); },
   cheer: (t, p, s) => { const b = abs(sin(t * 6)); s('armL', 0, 0, 2.6 + b * 0.2); s('armR', 0, 0, -2.6 - b * 0.2); s('legL', -b * 0.2); s('legR', -b * 0.2); s('shinL', b * 0.4); s('shinR', b * 0.4); p.liftGoal = b * 0.16; },
   carry: (t, p, s) => { p.speed > 0.05 && PEOPLE_POSES.walk(t, p, s); const a = p.speed > 0.05 ? sin(t * 8.2) : 0; s('armL', -0.95 - a * 0.6, 0, -0.25); s('armR', -0.95 + a * 0.6, 0, 0.25); s('foreL', -0.62); s('foreR', -0.62); s('spine', -0.14); },
+  // a full কলসি on the right hip: one arm round it, the body leaning the other way
+  kolshi: (t, p, s) => { const w = p.speed > 0.05, f = t * 8.2 * Math.max(0.6, p.speed), a = w ? sin(f) : 0; if (w) PEOPLE_POSES.walk(t, p, s); else PEOPLE_POSES.idle(t, p, s); s('armR', w ? a * 0.6 - 0.1 : -0.12, 0, -0.62); s('foreR', w ? -0.35 : -0.55, 0, 0.62); s('armL', 0, 0, 0.12); s('spine', 0, 0, 0.13 + a * 0.02); s('hips', 0, 0, -0.05 - a * 0.03); s('head', 0, 0, -0.08); },
+  // stooping at the water's edge to dip it
+  dip: (t, p, s) => { PEOPLE_POSES.squat(t, p, s); s('spine', 0.18 + sin(t * 1.6) * 0.05); s('armL', -0.55, 0, -0.2); s('armR', -0.55, 0, 0.2); s('foreL', 0.2); s('foreR', 0.2); },
+  // the baul: একতারা held up by the ear, the other hand free to dance
+  baul: (t, p, s) => { const b = sin(t * 2.6); PEOPLE_POSES.idle(t, p, s); s('spine', 0, b * 0.14, b * 0.05); s('hips', 0, b * -0.1, 0); s('armR', -1.15, 0, -0.28); s('foreR', -1.35 + sin(t * 10.4) * 0.05); s('armL', -0.3, 0, 1.35 + b * 0.4); s('foreL', -0.4, 0, 0.7 + b * 0.3); s('head', -0.1, b * 0.2, b * 0.1); s('legL', -Math.max(0, b) * 0.25); s('shinL', Math.max(0, b) * 0.45); p.liftGoal = abs(b) * 0.02; },
   pull: (t, p, s) => { PEOPLE_POSES.walk(t, p, s); s('armR', 0.75 + sin(t * 8.2) * 0.6, 0, -0.15); s('foreR', 0.1); s('spine', 0.16); },
   push: (t, p, s) => { const f = t * 4.6, a = sin(f); s('legL', -a * 0.6 + 0.22); s('legR', a * 0.6 + 0.22); s('shinL', 0.35 + Math.max(0, sin(f - 1.9)) * 0.8); s('shinR', 0.35 + Math.max(0, sin(f + PI - 1.9)) * 0.8); s('armL', -1.6, 0, 0.05); s('armR', -1.6, 0, -0.05); s('foreL', -0.15); s('foreR', -0.15); s('spine', 0.55); s('head', -0.4); p.liftGoal = -0.09; },
   pump: (t, _p, s) => { const a = sin(t * 5) * 0.5 + 0.5; s('armL', -1.75 + a * 0.85, 0, -0.1); s('armR', -1.75 + a * 0.85, 0, 0.1); s('foreL', -0.4 - a * 0.3); s('foreR', -0.4 - a * 0.3); s('spine', 0.1 + a * 0.32); s('legL', -0.2); s('shinL', 0.15); s('head', -0.1); },
@@ -221,6 +227,14 @@ export function person(o: Look): Puppet {
       rig.add(tube([[-sw * 0.95, hip + tor * 0.16, sw * 0.62, 0.012, sw * 0.3], [-sw * 0.2, hip + tor * 0.52, sw * 0.98, 0.012, sw * 0.3], [sw * 0.5, hip + tor * 0.82, sw * 0.78, 0.012, sw * 0.3], [sw * 0.66, sh + tor * 0.09, 0, 0.012, sw * 0.3], [sw * 0.55, sh - tor * 0.1, -sw * 0.8, 0.012, sw * 0.3], [sw * 0.5, hip + tor * 0.05, -sw * 1.05, 0.012, sw * 0.3], [sw * 0.5, legL * 0.62, -sw * 1.22, 0.01, sw * 0.3]], 6, [1, 0, 0]), torsoW, { c: new THREE.Color(bc).multiplyScalar(0.8), c2: new THREE.Color(bc).lerp(new THREE.Color('#9a1c1c'), 0.45), t: 'cloth', uv: 5, ao: 0 }); break;
     }
   }
+  if (o.top === 'shari') { // গ্রামের শাড়ি, worn the old way without a blouse: wrapped round the body to under the arms, the anchal over the left shoulder
+    const prof: [number, number, number][] = [[-0.12, 0.8, 0.72], [0.1, 0.84, 0.76], [0.24, 0.82, 0.74], [0.4, 0.9, 0.76], [0.55, 0.95, 0.78], [0.66, 1.0, 0.77], [0.73, 1.03, 0.74], [0.745, 0.96, 0.66]];
+    const g = tube(prof.map(([t, w, d]): Ring => [0, hip + tor * t, belly * sw * 0.3 * (t < 0.6 ? 1 : 0), sw * w * 1.17, sw * d * 1.2]), 26), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = smooth(0.5, 0.74, (p.getY(i) - hip) / tor), z = p.getZ(i) / sw; p.setY(i, p.getY(i) + q * tor * (z > 0 ? z * 0.09 : z * 0.12)); } g.computeVertexNormals(); rig.add(g, torsoW, { t: 'cloth', c: bc, uv: 4, ao: 0.05 });
+    const edge = new THREE.Color(bc).lerp(new THREE.Color(o.topColor ?? '#e0b050'), 0.55); const an = (dx: number, w: number, c: THREE.Color, out: number): void => { rig.add(tube([[-sw * 0.8 + dx, hip + tor * 0.26, sw * 0.5, 0.01, w * 0.4], [-sw * 0.3 + dx, hip + tor * 0.56, sw * 1.0 + out, 0.014, w], [sw * 0.32 + dx, hip + tor * 0.78, sw * 0.9 + out, 0.014, w], [sw * 0.6 + dx, sh + tor * 0.06, sw * 0.3, 0.014, w * 0.9], [sw * 0.6 + dx, sh + tor * 0.08, -sw * 0.25, 0.014, w * 0.9], [sw * 0.5 + dx, sh - tor * 0.16, -sw * 0.86 - out, 0.014, w], [sw * 0.4 + dx, hip + tor * 0.1, -sw * 1.06 - out, 0.014, w * 1.05], [sw * 0.4 + dx, legL * 0.7, -sw * 1.24 - out, 0.012, w * 1.1]], 6, [1, 0, 0]), torsoW, { c, c2: new THREE.Color(bc), t: 'cloth', uv: 5, ao: 0 }); };
+    an(0, sw * 0.46, new THREE.Color(bc).multiplyScalar(0.86), 0); an(sw * 0.36, sw * 0.07, edge, 0.012);
+    for (const n of ['L', 'R'] as const) { const s = n === 'L' ? 1 : -1; for (let i = 0; i < 3; i++) rig.add(new THREE.TorusGeometry(lr * 0.76, 0.0065, 5, 14), 'fore' + n, { p: [s * (sw * 0.94 + (up + fo) * oa), sh - up - fo * (0.92 - i * 0.08), 0], r: [PI / 2, 0, 0], c: i === 1 ? '#c8201c' : '#e0b64a', ao: 0 }); }
+  }
+  if (o.jewels) { for (const s of [-1, 1]) { rig.add(new THREE.SphereGeometry(R * 0.055, 7, 6), 'head', { p: [s * R * 1.08, hc - R * 0.28, 0], c: '#e0b64a', ao: 0 }); rig.add(new THREE.ConeGeometry(R * 0.095, R * 0.16, 9), 'head', { p: [s * R * 1.09, hc - R * 0.41, 0], c: '#d8a836', ao: 0 }); } rig.add(tube(Array.from({ length: 13 }, (_, i): Ring => { const a = -1.5 + (i / 12) * 3; return [sin(a) * sw * 0.52, nk - tor * 0.03 - Math.cos(a) * tor * 0.13, Math.cos(a) * sw * 0.36 + sw * 0.36, 0.005, 0.005]; }), 5), 'spine', { c: '#c89a30', ao: 0 }); }
   if (o.gamcha === 'shoulder') rig.add(tube([[sw * 0.5, sh - tor * 0.42, sw * 0.98, 0.01, sw * 0.27], [sw * 0.6, sh - tor * 0.05, sw * 0.82, 0.012, sw * 0.27], [sw * 0.66, sh + lr * 0.9, 0, 0.012, sw * 0.27], [sw * 0.6, sh - tor * 0.05, -sw * 0.8, 0.012, sw * 0.27], [sw * 0.5, sh - tor * 0.5, -sw * 0.92, 0.01, sw * 0.27]], 8, [1, 0, 0]), 'spine', { t: 'gamcha', uv: 5, ao: 0 });
   if (o.gamcha === 'head') { rig.add(tube([[0, hc + R * 0.42, 0, R * 1.14, R * 1.17], [0, hc + R * 0.7, 0, R * 1.05, R * 1.07]], 22), 'head', { t: 'gamcha', uv: 5, ao: 0 }); rig.add(new THREE.SphereGeometry(R * 0.2, 8, 6), 'head', { p: [R * 0.4, hc + R * 0.55, -R * 1.1], t: 'gamcha', uv: 5 }); }
   if (o.gamcha === 'waist') rig.add(tube([[0, waist - 0.05, belly * sw * 0.3, sw * 0.99, sw * (0.92 + belly)], [0, waist + 0.03, belly * sw * 0.3, sw * 0.97, sw * (0.9 + belly)]], 20), torsoW, { t: 'gamcha', uv: 5, ao: 0 });
@@ -232,7 +246,7 @@ export function person(o: Look): Puppet {
 }
 
 // ------------------------------------------------------------------ the cast
-export type CastId = 'raju' | 'mother' | 'father' | 'grandma' | 'sister' | 'babu' | 'montu' | 'kader' | 'rahim' | 'kalam' | 'grandpa' | 'teacher' | 'shopkeeper' | 'fisher' | 'boatman' | 'villagerM' | 'villagerF' | 'schoolgirl' | 'vendor' | 'rival' | 'rajuSchool';
+export type CastId = 'raju' | 'mother' | 'father' | 'grandma' | 'sister' | 'babu' | 'montu' | 'kader' | 'rahim' | 'kalam' | 'grandpa' | 'teacher' | 'shopkeeper' | 'fisher' | 'boatman' | 'villagerM' | 'villagerF' | 'schoolgirl' | 'vendor' | 'rival' | 'rajuSchool' | 'fulbanu' | 'jamila' | 'notunbou' | 'baul' | 'bioscope';
 export const CAST: Record<CastId, { bn: string; en: string; role: { bn: string; en: string }; look: Look }> = {
   raju: { bn: 'রাজু', en: 'Raju', role: { bn: 'আমাদের দুরন্ত নায়ক, ১১ বছর', en: 'Our restless hero, 11' }, look: { h: 1.28, skin: '#c48a5c', hair: 'messy', top: 'shirt', topColor: '#f0e2bd', topTex: 'stripe', bottom: 'shorts', bottomColor: '#4c6350' } },
   rajuSchool: { bn: 'রাজু (স্কুল ড্রেস)', en: 'Raju (uniform)', role: { bn: 'স্কুলের দিনে', en: 'For the school chapter' }, look: { h: 1.28, skin: '#c48a5c', hair: 'side', top: 'shirt', topColor: '#f7f5ec', bottom: 'shorts', bottomColor: '#24365c' } },
@@ -255,5 +269,11 @@ export const CAST: Record<CastId, { bn: string; en: string; role: { bn: string; 
   vendor: { bn: 'আইসক্রিমওয়ালা', en: 'Ice cream vendor', role: { bn: 'ঘণ্টা শুনলেই দৌড়', en: 'Everyone runs at his bell' }, look: { h: 1.64, head: 0.155, build: 0.92, skin: '#b07a52', hair: 'short', top: 'shirt', topColor: '#c86a4a', bottom: 'pants', bottomColor: '#6a6a5a', gamcha: 'shoulder' } },
   villagerM: { bn: 'গ্রামবাসী', en: 'Villager', role: { bn: 'হাটে দেখা হয়', en: 'Seen at the market' }, look: { h: 1.65, head: 0.155, skin: '#b67e55', hair: 'short', top: 'punjabi', topColor: '#9fb6a4', bottom: 'lungi', bottomColor: '#8a4a3a', cap: true, beard: '#2b211c' } },
   villagerF: { bn: 'গ্রামের চাচি', en: 'Village aunt', role: { bn: 'কলসি কাঁখে জল আনতে যান', en: 'Fetches water at dawn' }, look: { h: 1.54, head: 0.155, skin: '#c08c64', top: 'sari', topColor: '#24483c', bottom: 'sari', bottomColor: '#3f8a74', veil: true, lashes: true, lips: '#9c4030', bindi: false, feet: 'bare' } },
+  // the folk outside the missions
+  fulbanu: { bn: 'ফুলবানু', en: 'Fulbanu', role: { bn: 'কলসি কাঁখে নদীতে যান, গ্রামের সব খবর জানেন', en: 'Fetches river water and knows all the news' }, look: { h: 1.56, head: 0.155, build: 0.98, skin: '#b67e55', hair: 'bun', top: 'shari', topColor: '#e8b84a', bottom: 'sari', bottomColor: '#a3302a', lashes: true, lips: '#8f3428', bindi: true, jewels: true, feet: 'bare' } },
+  jamila: { bn: 'জমিলা খালা', en: 'Jamila Khala', role: { bn: 'মুখে পান, পেটে গোপন কথা', en: 'Chews paan and cannot keep a secret' }, look: { h: 1.5, head: 0.155, build: 1.12, skin: '#a9744e', hair: 'bun', hairColor: '#6e665f', top: 'shari', topColor: '#c23a2e', bottom: 'sari', bottomColor: '#4f7a58', wrinkles: true, lips: '#a83226', feet: 'bare' } },
+  notunbou: { bn: 'নতুন বউ', en: 'The new bride', role: { bn: 'লাজুক, এখনো পথ চিনছে', en: 'Shy, still learning the lanes' }, look: { h: 1.52, head: 0.155, build: 0.95, skin: '#c8935f', top: 'shari', topColor: '#c22a34', bottom: 'sari', bottomColor: '#dba03a', veil: true, lashes: true, lips: '#9c3030', bindi: true, feet: 'bare' } },
+  baul: { bn: 'লালু বাউল', en: 'Lalu the baul', role: { bn: 'একতারা হাতে গান গেয়ে বেড়ান', en: 'Wanders and sings with his ektara' }, look: { h: 1.64, head: 0.155, build: 0.95, skin: '#a9744e', hair: 'long', hairColor: '#d8d2c6', top: 'punjabi', topColor: '#dd7a22', bottom: 'lungi', bottomColor: '#e9dcc0', bottomTex: 'cloth', gamcha: 'head', beard: '#e4ded2', wrinkles: true, feet: 'bare' } },
+  bioscope: { bn: 'বায়োস্কোপওয়ালা', en: 'The bioscope man', role: { bn: 'এক বাক্সে সারা দুনিয়া', en: 'The whole world in one box' }, look: { h: 1.66, head: 0.155, skin: '#b07a52', hair: 'curly', top: 'shirt', topColor: '#6a3f8a', topTex: 'stripe', bottom: 'lungi', bottomColor: '#b0442e', moustache: '#24150e', gamcha: 'waist', brow: 1.2 } },
 };
 export const makeCast = (id: CastId) => person(CAST[id].look);

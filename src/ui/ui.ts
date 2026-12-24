@@ -5,6 +5,7 @@ import { WEATHER, type WeatherId } from '../world/atmosphere.ts';
 import { CHAPTERS, MISSIONS } from '../content/missions.ts';
 import type { MissionState, Text } from '../systems/missions.ts';
 import type { Prefs, SaveData } from '../core/save.ts';
+import { SECRETS } from '../content/secrets.ts';
 import { CAST, type CastId } from '../assets/characters.ts';
 
 /** The map reaches a little past the playable edge so it fills the page. */
@@ -102,7 +103,7 @@ export class Ui {
   closeBook() { this.shade?.remove(); this.shade = null; }
   openBook(s: BookState, tab = this.bookTab, close: () => void = () => {}) {
     this.closeBook(); this.bookTab = tab; const sh = (this.shade = el('div', 'shade')), book = el('div', 'book'), tabs = el('div', 'tabs'), pages = el('div', 'pages'); book.setAttribute('role', 'dialog'); book.setAttribute('aria-label', 'খাতা'); sh.addEventListener('pointerdown', (e) => { if (e.target === sh) close(); });
-    [{ bn: 'কাজ', en: 'Missions' }, { bn: 'ম্যাপ', en: 'Map' }, { bn: 'অ্যালবাম', en: 'Album' }, { bn: 'সেটিংস', en: 'Settings' }].forEach((t, i) => { const b = btn(t.bn, () => { this.h.sound('page'); this.openBook(s, i, close); }); b.setAttribute('aria-selected', String(i === tab)); b.title = t.en; tabs.append(b); }); const x = btn('বন্ধ', close, 'x'); x.title = 'Close'; tabs.append(x); book.append(tabs, pages); sh.append(book); this.root.append(sh); [this.missions, this.map, this.album, this.settings][tab].call(this, pages, s, close);
+    [{ bn: 'কাজ', en: 'Missions' }, { bn: 'ম্যাপ', en: 'Map' }, { bn: 'অ্যালবাম', en: 'Album' }, { bn: 'সেটিংস', en: 'Settings' }, { bn: 'গোপন', en: 'Secrets' }].forEach((t, i) => { const b = btn(t.bn, () => { this.h.sound('page'); this.openBook(s, i, close); }); b.setAttribute('aria-selected', String(i === tab)); b.title = t.en; tabs.append(b); }); const x = btn('বন্ধ', close, 'x'); x.title = 'Close'; tabs.append(x); book.append(tabs, pages); sh.append(book); this.root.append(sh); [this.missions, this.map, this.album, this.settings, this.secrets][tab].call(this, pages, s, close);
   }
   private missions(p: HTMLElement, s: BookState, close: () => void) {
     const L = el('div', 'page', `<h2>কাজের খাতা<span class="en">Mission book</span></h2>`), R = el('div', 'page'); p.append(L, R);
@@ -122,6 +123,10 @@ export class Ui {
     for (const a of AREAS) { const seen = s.save.seen.includes(a.id), b = btn(T(a.name), () => { s.guide = s.guide === a.id ? null : a.id; this.h.guide(s.guide); g.querySelectorAll('.pin').forEach((q) => q.classList.remove('on')); if (s.guide) b.classList.add('on'); }, `pin ${seen ? '' : 'new'} ${s.guide === a.id ? 'on' : ''}`), [X, Y] = at(a.x, a.z + (a.id === 'home' || a.id === 'cowshed' ? 6 : a.id === 'tea' ? 5 : 0) - (a.id === 'cowshed' ? 13 : 0)); b.style.left = X + 'px'; b.style.top = Y + 'px'; g.append(b); } const me = el('div', 'me'), [X, Y] = at(s.x, s.z); page.scrollLeft = X - page.clientWidth / 2; me.style.left = X + 'px'; me.style.top = Y + 'px'; g.append(me, el('div', 'hint', T({ bn: 'জায়গায় চাপ দিলে পথ দেখাবো', en: 'Pick a place and I will show the way' })));
   }
   private album(p: HTMLElement, s: BookState) { const g = el('div', 'page wide', `<h2>স্মৃতির অ্যালবাম<span class="en">Memory album</span></h2>`), a = el('div', 'album'); AREAS.forEach((q, i) => { const src = s.save.photos[q.id], seen = s.save.seen.includes(q.id), f = el('figure', seen ? '' : 'none'); f.style.setProperty('--r', `${((i * 37) % 5) - 2}deg`); if (src) { const im = el('img'); im.src = src; im.alt = q.name.en; f.append(im); } else f.append(el('div', '', seen ? '' : '?')); f.append(el('figcaption', '', T(q.name))); a.append(f); }); for (const m of MISSIONS) { const src = s.save.photos['m-' + m.id]; if (!src) continue; const f = el('figure'), im = el('img'); f.style.setProperty('--r', `${((m.no * 31) % 5) - 2}deg`); im.src = src; im.alt = m.title.en; f.append(im, el('figcaption', '', T(m.title))); a.prepend(f); } g.append(a); p.append(g); }
+  private secrets(p: HTMLElement, s: BookState) {
+    const got = (id: string) => !!s.save.items['secret-' + id], n = SECRETS.filter((q) => got(q.id)).length, g = el('div', 'page wide', `<h2>গোপন কথা ${bnNum(n)}/${bnNum(SECRETS.length)}<span class="en">Secrets</span></h2><p>${T({ bn: 'নদীতে পানি আনতে যাওয়া চাচিরা অনেক কিছু জানেন। গল্প করে দেখো।', en: 'The women who fetch water from the river know a great deal. Try gossiping with them.' })}</p>`), w = el('div', 'secrets');
+    for (const q of SECRETS) { const h = !!s.save.items['hint-' + q.id]; w.append(got(q.id) ? el('div', 'got', `<b>${q.title.bn}</b>${T(q.note)}`) : el('div', '', `<b>???</b>${h ? T(q.hint) : ''}`)); } g.append(w); p.append(g);
+  }
   private settings(p: HTMLElement, s: BookState, close: () => void) {
     const L = el('div', 'page', `<h2>সেটিংস<span class="en">Settings</span></h2>`), R = el('div', 'page', `<h2>সময় ও আবহাওয়া<span class="en">Time and weather</span></h2>`); p.append(L, R); const P = s.prefs, save = () => this.h.prefs(P);
     const slide = (t: Text, k: 'music' | 'sound' | 'voice') => { const r = el('label', 'row', `<span>${T(t)}</span>`), i = el('input'); i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.05'; i.value = String(P[k]); i.addEventListener('input', () => { P[k] = +i.value; save(); }); r.append(i); L.append(r); }; slide({ bn: 'বাঁশির সুর', en: 'Music' }, 'music'); slide({ bn: 'গ্রামের শব্দ', en: 'Village sounds' }, 'sound'); slide({ bn: 'কথকের গলা', en: 'Narrator' }, 'voice');

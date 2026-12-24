@@ -45,3 +45,4 @@ test('all 27 missions are listed in order, and playable ones are well formed', a
   for (const m of MISSIONS) assert.ok(m.steps?.length, `Mission ${m.no} is playable`);
 });
 test('the cow road passes the garden gap but never enters it', () => { const cowRoad = ROADS[1].pts; assert.ok(cowRoad.some(([x, z]) => Math.hypot(x - GARDEN.x0 - 4.9, z - GARDEN.z0) < 8)); });
+test('twelve secrets, each with a hint and a note in both languages', async () => { const { SECRETS } = await import('../src/content/secrets.ts'); assert.equal(SECRETS.length, 12); assert.equal(new Set(SECRETS.map((s) => s.id)).size, 12); for (const s of SECRETS) for (const t of [s.title, s.hint, s.note]) assert.ok(t.bn && t.en, s.id); });
